@@ -62,7 +62,7 @@ export function BarangList() {
             <Card className="mt-4 divide-y divide-white/5">
               {daftar.map((item) => (
                 <div key={item.id} className="flex items-center gap-3 px-4 py-3">
-                  <FotoBarang kecil={item.foto_kecil_url} penuh={item.foto_url} nama={item.model} />
+                  <FotoBarang kecil={item.foto_kecil_url} penuh={item.foto_url} nama={item.model} jenis={item.jenis} />
                   <Link to={`/barang/${item.id}`} className="flex min-w-0 flex-1 items-center gap-3">
                     <span className="min-w-0 flex-1">
                       <Badge tone={item.jenis}>{labelJenis(item.jenis)}</Badge>

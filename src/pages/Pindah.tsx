@@ -239,7 +239,7 @@ export function Pindah() {
                       }}
                     />
                   )}
-                  <FotoBarang kecil={row.barang.foto_kecil_url} penuh={row.barang.foto_url} nama={row.barang.model} />
+                  <FotoBarang kecil={row.barang.foto_kecil_url} penuh={row.barang.foto_url} nama={row.barang.model} jenis={row.barang.jenis} />
                   <span className="min-w-0 flex-1">
                     <Badge tone={row.barang.jenis}>{labelJenis(row.barang.jenis)}</Badge>
                     <span className="mt-1 block truncate font-semibold">{row.barang.model}</span>

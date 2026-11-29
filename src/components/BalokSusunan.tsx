@@ -289,6 +289,9 @@ export function BalokSusunan({
   onUrut,
   onPindah,
   onLepasPilih,
+  parkirAktif,
+  onPilihParkir,
+  onHapusParkir,
 }: {
   grid: string[][][]
   kode: Map<string, string>
@@ -300,6 +303,9 @@ export function BalokSusunan({
   onUrut: (baris: number, kolom: number, ids: string[]) => void
   onPindah: (asal: Posisi, baris: number, kolom: number) => void
   onLepasPilih: () => void
+  parkirAktif: Sasaran | null
+  onPilihParkir: (baris: number, kolom: number) => void
+  onHapusParkir: (posisi: Sasaran) => void
 }) {
   const [sudut, setSudut] = useState(SUDUT_AWAL)
   const [tahan, setTahan] = useState<string | null>(null)
@@ -440,6 +446,7 @@ export function BalokSusunan({
       tingkat: Number(simpul.getAttribute("data-tingkat") ?? "-1"),
       atas: simpul.getAttribute("data-atas") === "1",
       id: simpul.getAttribute("data-id") ?? "",
+      macam: simpul.getAttribute("data-macam") ?? "",
     }
   }
 
@@ -588,7 +595,8 @@ export function BalokSusunan({
       return
     }
     if (target?.aksi === "kosong") {
-      onKosong(target.baris, target.kolom, target.atas)
+      if (target.macam === "parkir" && !target.atas) onPilihParkir(target.baris, target.kolom)
+      else onKosong(target.baris, target.kolom, target.atas)
       return
     }
     onLepasPilih()
@@ -616,7 +624,16 @@ export function BalokSusunan({
           <g key={`${item.macam}-${item.baris}-${item.kolom}`} opacity={pudar ? 0.24 : 1}>
             {indeks === indeksDepan ? tulisanDepan : null}
             {item.macam !== "isi" && (
-              <PetakKosong baris={item.baris} kolom={item.kolom} tingkat={0} atas={false} sudut={sudut} macam={item.macam} onPilih={() => onKosong(item.baris, item.kolom, false)} />
+              <PetakKosong
+                baris={item.baris}
+                kolom={item.kolom}
+                tingkat={0}
+                atas={false}
+                sudut={sudut}
+                macam={item.macam}
+                dipilih={item.macam === "parkir" && parkirAktif?.baris === item.baris && parkirAktif.kolom === item.kolom}
+                onPilih={() => (item.macam === "parkir" ? onPilihParkir(item.baris, item.kolom) : onKosong(item.baris, item.kolom, false))}
+              />
             )}
             {tumpukan.map((id, tingkat) => {
               const titik = pojok(item.kolom, item.baris, tingkat, sudut)
@@ -664,22 +681,13 @@ export function BalokSusunan({
         )
       })}
       {aktif && !seret && mendarat?.id !== grid[aktif.baris]?.[aktif.kolom]?.[aktif.tingkat] && (() => {
-        const titik = pojok(aktif.kolom, aktif.baris, aktif.tingkat, sudut)
-        const atas = titik.reduce((jumlah, item) => jumlah + item.y, 0) / titik.length
-        const x = Math.min(...titik.map((item) => item.x)) - 16
-        const y = atas + TINGGI / 2
+        const letak = letakSampah(aktif.kolom, aktif.baris, aktif.tingkat, sudut, false)
         const nama = kode.get(grid[aktif.baris]?.[aktif.kolom]?.[aktif.tingkat] ?? "") ?? "dus"
-        return (
-          <g data-aksi="hapus" role="button" tabIndex={0} aria-label={`Hapus ${nama}`} className="cursor-pointer" onPointerDown={(event) => event.stopPropagation()} onClick={() => onHapus(aktif)} onKeyDown={(event) => {
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault()
-              onHapus(aktif)
-            }
-          }}>
-            <circle cx={x} cy={y} r={12} fill="#241410" stroke="#EE4D2D" strokeWidth={1.5} />
-            <path d="M-5-3.2H5M-2-3.2V-5.2H2V-3.2M-4-2.2H4L3.2 5H-3.2Z" transform={`translate(${x} ${y})`} fill="none" stroke="#EE4D2D" strokeWidth={1.4} strokeLinejoin="round" pointerEvents="none" />
-          </g>
-        )
+        return <IkonHapus x={letak.x} y={letak.y} label={`Hapus ${nama}`} onHapus={() => onHapus(aktif)} />
+      })()}
+      {parkirAktif && !seret && grid[parkirAktif.baris]?.[parkirAktif.kolom]?.length === 0 && (() => {
+        const letak = letakSampah(parkirAktif.kolom, parkirAktif.baris, 0, sudut, true)
+        return <IkonHapus x={letak.x} y={letak.y} label={`Hapus parkir baris ${parkirAktif.baris + 1} kolom ${parkirAktif.kolom + 1}`} onHapus={() => onHapusParkir(parkirAktif)} />
       })()}
       {seret && lokasiSeret && (() => {
         const titik = pojok(lokasiSeret.kolom, lokasiSeret.baris, lokasiSeret.tingkat, sudut)
@@ -709,6 +717,36 @@ function cariDus(grid: string[][][], id: string): Posisi | null {
   return null
 }
 
+function letakSampah(kolom: number, baris: number, tingkat: number, sudut: number, lantai: boolean) {
+  const mentah = pojok(kolom, baris, tingkat, sudut)
+  const titik = lantai ? mentah.map((item) => ({ x: item.x, y: item.y + TINGGI })) : mentah
+  const tengah = titik.reduce((jumlah, item) => jumlah + item.y, 0) / titik.length
+  return { x: Math.min(...titik.map((item) => item.x)) - 16, y: lantai ? tengah : tengah + TINGGI / 2 }
+}
+
+function IkonHapus({ x, y, label, onHapus }: { x: number; y: number; label: string; onHapus: () => void }) {
+  return (
+    <g
+      data-aksi="hapus"
+      role="button"
+      tabIndex={0}
+      aria-label={label}
+      className="cursor-pointer"
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={onHapus}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault()
+          onHapus()
+        }
+      }}
+    >
+      <circle cx={x} cy={y} r={12} fill="#241410" stroke="#EE4D2D" strokeWidth={1.5} />
+      <path d="M-5-3.2H5M-2-3.2V-5.2H2V-3.2M-4-2.2H4L3.2 5H-3.2Z" transform={`translate(${x} ${y})`} fill="none" stroke="#EE4D2D" strokeWidth={1.4} strokeLinejoin="round" pointerEvents="none" />
+    </g>
+  )
+}
+
 function PetakKosong({
   baris,
   kolom,
@@ -716,6 +754,7 @@ function PetakKosong({
   atas,
   sudut,
   macam,
+  dipilih = false,
   onPilih,
 }: {
   baris: number
@@ -724,6 +763,7 @@ function PetakKosong({
   atas: boolean
   sudut: number
   macam: "parkir" | "halo"
+  dipilih?: boolean
   onPilih: () => void
 }) {
   const mentah = pojok(kolom, baris, tingkat, sudut)
@@ -734,6 +774,7 @@ function PetakKosong({
   return (
     <g
       data-aksi="kosong"
+      data-macam={macam}
       data-baris={baris}
       data-kolom={kolom}
       data-atas={atas ? "1" : "0"}
@@ -748,7 +789,7 @@ function PetakKosong({
         }
       }}
     >
-      <polygon points={rangkaian(titik)} fill={macam === "parkir" ? "rgba(238,77,45,0.08)" : atas ? "rgba(238,77,45,0.16)" : "rgba(255,255,255,0.03)"} stroke={macam === "parkir" || atas ? "rgba(238,77,45,0.9)" : "rgba(255,255,255,0.28)"} strokeDasharray="3 3" strokeWidth={macam === "parkir" || atas ? 1.5 : 1} />
+      <polygon points={rangkaian(titik)} fill={dipilih ? "rgba(238,77,45,0.22)" : macam === "parkir" ? "rgba(238,77,45,0.08)" : atas ? "rgba(238,77,45,0.16)" : "rgba(255,255,255,0.03)"} stroke={dipilih ? "#EE4D2D" : macam === "parkir" || atas ? "rgba(238,77,45,0.9)" : "rgba(255,255,255,0.28)"} strokeDasharray="3 3" strokeWidth={dipilih ? 2 : macam === "parkir" || atas ? 1.5 : 1} />
       {macam === "parkir" ? (
         <text x={pusat.x} y={pusat.y + 1} textAnchor="middle" dominantBaseline="middle" fill="#f0b2a4" fontSize={8} fontWeight={700} fontFamily="Manrope, sans-serif" pointerEvents="none">
           parkir

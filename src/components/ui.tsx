@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useState, createContext, type ButtonHTMLAttributes, type ReactNode } from "react"
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, createContext, type ButtonHTMLAttributes, type ReactNode } from "react"
 import { Link } from "react-router-dom"
 import { ArrowLeft, LoaderCircle, X, type LucideIcon } from "lucide-react"
 import { pesanError } from "../lib/errors"
@@ -149,6 +149,20 @@ export function Badge({ children, tone = "neutral" }: { children: ReactNode; ton
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={cn("rounded-2xl border border-white/10 bg-ink-800/80 shadow-card", className)}>{children}</div>
+}
+
+export function GulirTengah({ className, children }: { className?: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.scrollLeft = Math.max(0, (el.scrollWidth - el.clientWidth) / 2)
+  }, [])
+  return (
+    <div ref={ref} className={className}>
+      {children}
+    </div>
+  )
 }
 
 export function Field({

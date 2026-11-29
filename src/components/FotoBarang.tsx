@@ -1,16 +1,30 @@
 import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
-import { Handbag, X } from "lucide-react"
+import { Handbag, Milk, Soup, X, type LucideIcon } from "lucide-react"
+import type { JenisBarang } from "../types"
+
+const ikonJenis: Record<JenisBarang, LucideIcon> = {
+  tas: Handbag,
+  botol: Milk,
+  kotak: Soup,
+}
+
+export function IkonJenis({ jenis, size }: { jenis: JenisBarang; size: number }) {
+  const Ikon = ikonJenis[jenis]
+  return <Ikon size={size} />
+}
 
 export function FotoBarang({
   kecil,
   penuh,
   nama,
+  jenis = "tas",
   lebar = false,
 }: {
   kecil: string | null
   penuh: string | null
   nama: string
+  jenis?: JenisBarang
   lebar?: boolean
 }) {
   const [buka, setBuka] = useState(false)
@@ -22,7 +36,7 @@ export function FotoBarang({
     setSrc(lebar ? penuh : (kecil ?? penuh))
   }, [kecil, penuh, lebar])
 
-  if (!penuh || rusak) return <FotoKosong lebar={lebar} />
+  if (!penuh || rusak) return <FotoKosong jenis={jenis} lebar={lebar} />
 
   return (
     <>
@@ -50,13 +64,13 @@ export function FotoBarang({
   )
 }
 
-function FotoKosong({ lebar }: { lebar: boolean }) {
+function FotoKosong({ jenis, lebar }: { jenis: JenisBarang; lebar: boolean }) {
   return (
     <span
       className={lebar ? "mb-4 grid h-20 w-20 place-items-center rounded-2xl border border-white/10 bg-ink-950 text-mist-500" : "grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-ink-950 text-mist-500"}
       aria-hidden
     >
-      <Handbag size={lebar ? 28 : 20} />
+      <IkonJenis jenis={jenis} size={lebar ? 28 : 20} />
     </span>
   )
 }

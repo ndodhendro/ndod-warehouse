@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react"
 import { useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { Handbag } from "lucide-react"
+import { IkonJenis } from "../components/FotoBarang"
 import { PilihanTeks } from "../components/PilihanTeks"
 import { Button, ErrorBox, Field, FormActions, Loading, PageHeader, useConfirm, useToast } from "../components/ui"
 import { hapusBarang, simpanBarang } from "../lib/api"
@@ -164,7 +164,7 @@ export function BarangForm() {
           <span className="mb-1.5 block text-sm text-mist-300">Foto</span>
           <div className="flex items-center gap-3">
             <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-xl border border-white/10 bg-ink-950 text-mist-500">
-              {tampilan ? <img src={tampilan} alt="" className="h-full w-full object-cover" /> : <Handbag size={22} />}
+              {tampilan ? <img src={tampilan} alt="" className="h-full w-full object-cover" /> : <IkonJenis jenis={form.jenis} size={22} />}
             </div>
             <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
               <Button type="button" variant="ghost" disabled={simpan.isPending} onClick={() => inputFoto.current?.click()}>

@@ -8,7 +8,7 @@ import { LabelWarna } from "../components/LabelWarna"
 import { PengaturJumlah } from "../components/PengaturJumlah"
 import { PilihBarang } from "../components/PilihBarang"
 import { SetupCard } from "../components/SetupCard"
-import { Badge, Button, Card, ErrorBox, Loading, PageHeader, useBatalkan, useConfirm, useToast } from "../components/ui"
+import { Badge, Button, Card, ErrorBox, GulirTengah, Loading, PageHeader, useBatalkan, useConfirm, useToast } from "../components/ui"
 import { keluarkanPesanan } from "../lib/api"
 import { useDrafPesanan, useTandaSelesai } from "../lib/drafPesanan"
 import { pesanError } from "../lib/errors"
@@ -263,7 +263,7 @@ export function Pesanan() {
                   if (!data) return null
                   return (
                     <div key={item.barangId} className="flex items-center gap-1 px-2 py-2 md:gap-3 md:px-4 md:py-3">
-                      <FotoBarang kecil={data.foto_kecil_url} penuh={data.foto_url} nama={data.model} />
+                      <FotoBarang kecil={data.foto_kecil_url} penuh={data.foto_url} nama={data.model} jenis={data.jenis} />
                       <span className="min-w-0 flex-1">
                         <Badge tone={data.jenis}>{labelJenis(data.jenis)}</Badge>
                         <span className="mt-1 block truncate font-semibold">{data.model}</span>
@@ -294,11 +294,11 @@ export function Pesanan() {
               <header className="border-b border-white/10 px-4 py-3">
                 <h2 className="font-semibold">Lokasi stok di {item.lokasi}</h2>
               </header>
-              <div className="overflow-x-auto py-4">
+              <GulirTengah className="overflow-x-auto py-4">
                 <div className="flex w-max min-w-full justify-center px-3">
                   <BalokRencana grid={item.grid} kode={kodeDus} tampak={`Tampak depan ${item.lokasi}`} sorot={item.sorot} isi={item.isi} selesai={idSelesai} onSelesai={ubahSelesai} />
                 </div>
-              </div>
+              </GulirTengah>
             </div>
           ))}
           {diLuar.length > 0 && (

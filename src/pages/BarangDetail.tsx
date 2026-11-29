@@ -40,7 +40,7 @@ export function BarangDetail() {
           </Link>
         }
       />
-      <FotoBarang kecil={data.foto_kecil_url} penuh={data.foto_url} nama={data.model} lebar />
+      <FotoBarang kecil={data.foto_kecil_url} penuh={data.foto_url} nama={data.model} jenis={data.jenis} lebar />
       <div className="mb-4 grid grid-cols-2 gap-2">
         <Card className="px-4 py-3">
           <p className="text-xs text-mist-500">Total stok</p>

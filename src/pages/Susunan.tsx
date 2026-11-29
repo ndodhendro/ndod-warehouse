@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { ChevronDown, Layers } from "lucide-react"
 import { BalokSusunan } from "../components/BalokSusunan"
 import { SetupCard } from "../components/SetupCard"
-import { Button, ErrorBox, FormActions, Loading, PageHeader, Sheet, Stat, cn, useToast } from "../components/ui"
+import { ErrorBox, FormActions, GulirTengah, Loading, PageHeader, Sheet, Stat, cn, useToast } from "../components/ui"
 import { simpanSusunan, type KolomSusunan } from "../lib/api"
 import { pesanError } from "../lib/errors"
 import { bandingKode } from "../lib/format"
@@ -18,11 +18,21 @@ function sampel(kode: string) {
 function keGrid(data: KolomSusunan[]) {
   if (data.length === 0) return []
   const panjang = Math.max(...data.map((item) => item.baris))
-  const lebar = Math.max(...data.map((item) => item.urutan))
-  const grid = Array.from({ length: panjang }, () => Array.from({ length: lebar }, () => [] as string[]))
+  const formatBaru = data.some((item) => item.lubang || item.dusId.length === 0)
+  if (!formatBaru) {
+    const lebar = Math.max(...data.map((item) => item.urutan))
+    const grid = Array.from({ length: panjang }, () => Array.from({ length: lebar }, () => [] as string[]))
+    for (const item of data) {
+      const baris = grid[item.baris - 1]
+      if (baris) baris[item.urutan - 1] = [...item.dusId]
+    }
+    return grid
+  }
+  const grid: string[][][] = Array.from({ length: panjang }, () => [])
   for (const item of data) {
+    if (item.lubang) continue
     const baris = grid[item.baris - 1]
-    if (baris) baris[item.urutan - 1] = item.dusId
+    if (baris) baris[item.urutan - 1] = [...item.dusId]
   }
   return grid
 }
@@ -62,7 +72,7 @@ function perluas(grid: string[][][], baris: number, kolom: number) {
 
 function rapatkan(grid: string[][][]) {
   const lebar = grid.reduce((maks, baris) => Math.max(maks, baris.length), 0)
-  return grid.map((baris) => Array.from({ length: lebar }, (_, indeks) => (baris[indeks] ? [...baris[indeks]] : [])))
+  return grid.map((baris) => Array.from({ length: lebar }, (_, indeks) => (baris[indeks] ? [...baris[indeks]] : null)))
 }
 
 function adaDus(grid: string[][][]) {
@@ -103,7 +113,8 @@ function ukuran(grid: string[][][]) {
 }
 
 type Posisi = { baris: number; kolom: number; tingkat: number }
-type Sasaran = { baris: number; kolom: number; atas: boolean }
+type Petak = { baris: number; kolom: number }
+type Sasaran = Petak & { atas: boolean }
 type OpsiDus = { nilai: string; label: string }
 
 function DaftarDus({
@@ -220,6 +231,7 @@ export function Susunan() {
   const [grid, setGrid] = useState<string[][][] | null>(null)
   const [dasar, setDasar] = useState<string | null>(null)
   const [aktif, setAktif] = useState<Posisi | null>(null)
+  const [parkirAktif, setParkirAktif] = useState<Petak | null>(null)
   const [sasaran, setSasaran] = useState<Sasaran | null>(null)
   const [lokasiAktif, setLokasiAktif] = useState(lokasi)
 
@@ -228,6 +240,7 @@ export function Susunan() {
     setGrid(null)
     setDasar(null)
     setAktif(null)
+    setParkirAktif(null)
     setSasaran(null)
   }
 
@@ -246,19 +259,8 @@ export function Susunan() {
   )
   const dikenal = (dus.data ?? []).some((item) => item.lokasi === lokasi && !sampel(item.kode))
   const bentuk = ukuran(grid ?? [])
-  const barisKosong = Boolean(sasaran && grid && !sasaran.atas && grid.length > 1 && grid[sasaran.baris]?.every((kolom) => kolom.length === 0))
   const sudahParkir = Boolean(sasaran && !sasaran.atas && sasaran.baris >= 0 && sasaran.kolom >= 0 && grid?.[sasaran.baris]?.[sasaran.kolom]?.length === 0)
   const bolehParkir = Boolean(sasaran && !sasaran.atas && !sudahParkir)
-  const kolomKosong = Boolean(
-    sasaran &&
-      grid &&
-      !sasaran.atas &&
-      (grid[0]?.length ?? 0) > 1 &&
-      grid.every((baris) => (baris[sasaran.kolom] ?? []).length === 0) &&
-      sasaran.baris >= 0 &&
-      sasaran.kolom >= 0 &&
-      sasaran.baris < grid.length,
-  )
 
   const simpan = useMutation({
     mutationFn: () => {
@@ -291,27 +293,31 @@ export function Susunan() {
     setAktif(null)
   }
 
-  function angkatBaris() {
-    if (!sasaran || !grid || !barisKosong) return
-    const berikut = grid.filter((_, indeks) => indeks !== sasaran.baris)
-    setGrid(adaDus(berikut) ? berikut : [])
+  function pilihParkir(baris: number, kolom: number) {
     setAktif(null)
     setSasaran(null)
+    setParkirAktif((sekarang) => (sekarang?.baris === baris && sekarang.kolom === kolom ? null : { baris, kolom }))
   }
 
-  function angkatKolom() {
-    if (!sasaran || !grid || !kolomKosong) return
-    const berikut = grid.map((baris) => {
-      const hasil: string[][] = []
-      baris.forEach((kolom, indeks) => {
-        if (!kolom || indeks === sasaran.kolom) return
-        hasil[indeks > sasaran.kolom ? indeks - 1 : indeks] = [...kolom]
-      })
-      return hasil
+  function hapusParkir(posisi: Petak) {
+    setGrid((sekarang) => {
+      if (!sekarang) return sekarang
+      const asal = sekarang[posisi.baris]?.[posisi.kolom]
+      if (!asal || asal.length > 0) return sekarang
+      const berikut = sekarang
+        .map((baris, i) => {
+          if (i !== posisi.baris) return baris
+          const hasil: string[][] = []
+          baris.forEach((kolom, j) => {
+            if (!kolom || j === posisi.kolom) return
+            hasil[j] = [...kolom]
+          })
+          return hasil
+        })
+        .filter((baris) => baris.some((kolom) => kolom))
+      return berikut
     })
-    setGrid(adaDus(berikut) ? berikut : [])
-    setAktif(null)
-    setSasaran(null)
+    setParkirAktif(null)
   }
 
   function hapus(posisi: Posisi) {
@@ -361,22 +367,36 @@ export function Susunan() {
             <Stat label="Lebar" value={String(bentuk.lebar)} hint="ke samping" extra={`${bentuk.parkirLebar} parkir`} />
             <Stat label="Tinggi" value={String(bentuk.tinggi)} hint="ke atas" />
           </div>
-          <div className="mt-3 max-w-full overflow-x-auto rounded-2xl border border-white/10 bg-ink-900/80 py-4">
-            <div className="flex w-max min-w-full justify-center px-3">
-              <BalokSusunan
-                grid={grid}
-                kode={kode}
-                tampak={`Tampak depan ${lokasi}`}
-                aktif={aktif}
-                onPilihDus={setAktif}
-                onKosong={(baris, kolom, atas) => setSasaran({ baris, kolom, atas })}
-                onHapus={hapus}
-                onUrut={urutkan}
-                onPindah={pindah}
-                onLepasPilih={() => setAktif(null)}
-              />
-            </div>
-            <p className="px-3 text-center text-xs text-mist-500">Geser untuk memutar. Ketuk petak kosong untuk dus atau parkir. Tahan dus setengah detik untuk mengubah urutan.</p>
+          <div className="mt-3 max-w-full rounded-2xl border border-white/10 bg-ink-900/80 py-4">
+            <GulirTengah className="overflow-x-auto">
+              <div className="flex w-max min-w-full justify-center px-3">
+                <BalokSusunan
+                  grid={grid}
+                  kode={kode}
+                  tampak={`Tampak depan ${lokasi}`}
+                  aktif={aktif}
+                  onPilihDus={(posisi) => {
+                    setParkirAktif(null)
+                    setAktif(posisi)
+                  }}
+                  onKosong={(baris, kolom, atas) => {
+                    setParkirAktif(null)
+                    setSasaran({ baris, kolom, atas })
+                  }}
+                  onHapus={hapus}
+                  parkirAktif={parkirAktif}
+                  onPilihParkir={pilihParkir}
+                  onHapusParkir={hapusParkir}
+                  onUrut={urutkan}
+                  onPindah={pindah}
+                  onLepasPilih={() => {
+                    setAktif(null)
+                    setParkirAktif(null)
+                  }}
+                />
+              </div>
+            </GulirTengah>
+            <p className="px-3 text-center text-xs text-mist-500">Geser untuk memutar. Ketuk petak kosong untuk dus atau parkir. Ketuk parkir untuk menghapus. Tahan dus setengah detik untuk mengubah urutan.</p>
           </div>
           <div className="mt-6">
             <FormActions onCancel={() => navigate("/dus/susunan")} pending={simpan.isPending} submitLabel="Simpan susunan" submitType="button" onSubmit={() => simpan.mutate()} dirty={dasar !== JSON.stringify(grid)} />
@@ -394,16 +414,6 @@ export function Susunan() {
                     else pasang(nilai)
                   }}
                 />
-              )}
-              {barisKosong && (
-                <Button type="button" variant="ghost" className="mt-2 w-full" onClick={angkatBaris}>
-                  Hapus celah baris
-                </Button>
-              )}
-              {kolomKosong && (
-                <Button type="button" variant="ghost" className="mt-2 w-full" onClick={angkatKolom}>
-                  Hapus celah kolom
-                </Button>
               )}
             </Sheet>
           )}

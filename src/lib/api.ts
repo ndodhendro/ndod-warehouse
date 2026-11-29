@@ -380,6 +380,7 @@ export type KolomSusunan = {
   baris: number
   urutan: number
   dusId: string[]
+  lubang: boolean
 }
 
 export type StokDusBaris = {
@@ -389,26 +390,41 @@ export type StokDusBaris = {
   jumlah: number
 }
 
+function mapKolomSusunan(row: Row, punyaLubang: boolean): KolomSusunan | null {
+  const lokasi = teks(row.lokasi)
+  if (!lokasi) return null
+  const isi = ((row.susunan_dus ?? []) as Row[])
+    .map((item) => ({ dusId: String(item.dus_id), tingkat: angka(item.tingkat) }))
+    .sort((a, b) => a.tingkat - b.tingkat)
+  return {
+    id: String(row.id),
+    lokasi,
+    baris: angka(row.baris) || 1,
+    urutan: angka(row.urutan),
+    dusId: isi.map((item) => item.dusId),
+    lubang: punyaLubang && row.lubang === true,
+  }
+}
+
 export async function listSusunan() {
-  const { data, error } = await db().from("susunan_kolom").select("id, lokasi, baris, urutan, susunan_dus(dus_id, tingkat)").order("lokasi").order("baris").order("urutan")
-  if (error) throw error
+  const urut = db().from("susunan_kolom").select("id, lokasi, baris, urutan, lubang, susunan_dus(dus_id, tingkat)").order("lokasi").order("baris").order("urutan")
+  const pertama = await urut
+  let data: unknown = pertama.data
+  let punyaLubang = true
+  if (pertama.error) {
+    if (!/lubang|schema cache|does not exist/i.test(`${pertama.error.message} ${pertama.error.details ?? ""}`)) throw pertama.error
+    const kedua = await db().from("susunan_kolom").select("id, lokasi, baris, urutan, susunan_dus(dus_id, tingkat)").order("lokasi").order("baris").order("urutan")
+    if (kedua.error) throw kedua.error
+    data = kedua.data
+    punyaLubang = false
+  }
   return ((data ?? []) as Row[]).flatMap((row) => {
-    const lokasi = teks(row.lokasi)
-    if (!lokasi) return []
-    const isi = ((row.susunan_dus ?? []) as Row[])
-      .map((item) => ({ dusId: String(item.dus_id), tingkat: angka(item.tingkat) }))
-      .sort((a, b) => a.tingkat - b.tingkat)
-    return [{
-      id: String(row.id),
-      lokasi,
-      baris: angka(row.baris) || 1,
-      urutan: angka(row.urutan),
-      dusId: isi.map((item) => item.dusId),
-    } satisfies KolomSusunan]
+    const kolom = mapKolomSusunan(row, punyaLubang)
+    return kolom ? [kolom] : []
   })
 }
 
-export async function simpanSusunan(lokasi: string, susunan: string[][][]) {
+export async function simpanSusunan(lokasi: string, susunan: (string[] | null)[][]) {
   const { error } = await db().rpc("simpan_susunan", { p_lokasi: lokasi, p_kolom: susunan })
   if (error) throw error
 }

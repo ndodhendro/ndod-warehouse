@@ -128,7 +128,7 @@ export function DusDetail() {
                 const jumlah = draft?.[row.barang_id] ?? row.jumlah
                 return (
                   <div key={row.id} className="flex items-center gap-3 px-4 py-3">
-                    <FotoBarang kecil={row.barang.foto_kecil_url} penuh={row.barang.foto_url} nama={row.barang.model} />
+                    <FotoBarang kecil={row.barang.foto_kecil_url} penuh={row.barang.foto_url} nama={row.barang.model} jenis={row.barang.jenis} />
                     <Link to={`/barang/${row.barang_id}`} className="min-w-0 flex-1">
                       <Badge tone={row.barang.jenis}>{labelJenis(row.barang.jenis)}</Badge>
                       <span className="mt-1 block truncate font-semibold">{row.barang.model}</span>
@@ -265,7 +265,7 @@ function TambahKeDus({
               setGalat(null)
             }}
           />
-          {barang && <FotoBarang kecil={barang.foto_kecil_url} penuh={barang.foto_url} nama={`${barang.model} · ${barang.warna}`} lebar />}
+          {barang && <FotoBarang kecil={barang.foto_kecil_url} penuh={barang.foto_url} nama={`${barang.model} · ${barang.warna}`} jenis={barang.jenis} lebar />}
           <div>
             <span className="mb-1.5 block text-sm text-mist-300">Jumlah yang ditambahkan</span>
             <PengaturJumlah nilai={jumlah} min={1} max={1000000} label="jumlah" onUbah={setJumlah} />
