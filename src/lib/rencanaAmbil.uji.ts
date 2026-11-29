@@ -107,4 +107,33 @@ sama(
   { baris: ["D04:mint:5"], kurang: [] },
 )
 
+const duaLokasi: LetakDus[] = [
+  { dusId: "D04", kode: "D04", lokasi: "Gudang", baris: 1, kolom: 1, tingkat: 1 },
+  { dusId: "D01", kode: "D01", lokasi: "Gudang", baris: 2, kolom: 1, tingkat: 1 },
+  { dusId: "D02", kode: "D02", lokasi: "Toko", baris: 2, kolom: 1, tingkat: 1 },
+]
+sama(
+  "lokasi yang lebih mudah dijangkau",
+  ringkas(rencanaAmbil(
+    [{ barangId: "mint", jumlah: 5 }],
+    duaLokasi,
+    stok([["D01", "mint", 5], ["D02", "mint", 5], ["D04", "lain", 1]]),
+  )),
+  { baris: ["D02:mint:5"], kurang: [] },
+)
+
+const samaMudah: LetakDus[] = [
+  { dusId: "D20", kode: "D20", lokasi: "Toko", baris: 1, kolom: 1, tingkat: 1 },
+  { dusId: "D10", kode: "D10", lokasi: "Gudang", baris: 1, kolom: 1, tingkat: 1 },
+]
+sama(
+  "sama mudah, kode lebih kecil",
+  ringkas(rencanaAmbil(
+    [{ barangId: "mint", jumlah: 4 }],
+    samaMudah,
+    stok([["D20", "mint", 4], ["D10", "mint", 4]]),
+  )),
+  { baris: ["D10:mint:4"], kurang: [] },
+)
+
 console.log("rencana ambil lulus")

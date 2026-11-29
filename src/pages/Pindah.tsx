@@ -71,6 +71,15 @@ export function Pindah() {
     })
   }, [isi.data, awal])
 
+  const kotor =
+    tujuan !== "" ||
+    catatan !== "" ||
+    (isi.data ?? []).some((row) => {
+      const sekarang = pilihan[row.barang_id]
+      if (!sekarang) return false
+      return sekarang.pilih !== (awal === row.barang_id) || sekarang.jumlah !== String(row.jumlah)
+    })
+
   const asal = (dus.data ?? []).find((item) => item.id === id)
   const calonTujuan = (dus.data ?? []).filter((item) => item.id !== id)
 
@@ -276,6 +285,7 @@ export function Pindah() {
             pending={simpan.isPending}
             pendingLabel="Memindahkan..."
             submitLabel={seluruhIsi ? "Pindahkan seluruh isi" : fokus ? "Pindahkan" : "Pindahkan yang dipilih"}
+            dirty={kotor}
           />
         </form>
       )}

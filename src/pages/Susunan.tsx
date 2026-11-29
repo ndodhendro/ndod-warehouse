@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { useNavigate, useSearchParams } from "react-router-dom"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { Layers } from "lucide-react"
+import { ChevronDown, Layers } from "lucide-react"
 import { BalokSusunan } from "../components/BalokSusunan"
 import { SetupCard } from "../components/SetupCard"
-import { Button, ErrorBox, FormActions, Loading, PageHeader, Sheet, Stat, useToast } from "../components/ui"
+import { Button, ErrorBox, FormActions, Loading, PageHeader, Sheet, Stat, cn, useToast } from "../components/ui"
 import { simpanSusunan, type KolomSusunan } from "../lib/api"
 import { pesanError } from "../lib/errors"
 import { bandingKode } from "../lib/format"
@@ -104,29 +104,147 @@ function ukuran(grid: string[][][]) {
 
 type Posisi = { baris: number; kolom: number; tingkat: number }
 type Sasaran = { baris: number; kolom: number; atas: boolean }
+type OpsiDus = { nilai: string; label: string }
+
+function DaftarDus({
+  bebas,
+  bolehParkir,
+  onPilih,
+}: {
+  bebas: { id: string; kode: string }[]
+  bolehParkir: boolean
+  onPilih: (nilai: string) => void
+}) {
+  const [buka, setBuka] = useState(false)
+  const [sorot, setSorot] = useState(0)
+  const kotak = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const opsi = useMemo<OpsiDus[]>(
+    () => [...(bolehParkir ? [{ nilai: "parkir", label: "Parkir" }] : []), ...bebas.map((item) => ({ nilai: item.id, label: item.kode }))],
+    [bebas, bolehParkir],
+  )
+  const indeks = opsi.length === 0 ? 0 : Math.min(sorot, opsi.length - 1)
+
+  useEffect(() => {
+    if (!buka) return
+    const el = panel.current?.querySelector<HTMLElement>(`[data-indeks="${indeks}"]`)
+    const batas = panel.current
+    if (!el || !batas) return
+    const kotakDaftar = batas.getBoundingClientRect()
+    const item = el.getBoundingClientRect()
+    if (item.top < kotakDaftar.top) batas.scrollTop -= kotakDaftar.top - item.top
+    else if (item.bottom > kotakDaftar.bottom) batas.scrollTop += item.bottom - kotakDaftar.bottom
+  }, [buka, indeks])
+
+  useEffect(() => {
+    if (!buka) return
+    function diLuar(event: PointerEvent) {
+      if (!kotak.current?.contains(event.target as Node)) setBuka(false)
+    }
+    document.addEventListener("pointerdown", diLuar, true)
+    return () => document.removeEventListener("pointerdown", diLuar, true)
+  }, [buka])
+
+  function pilih(nilai: string) {
+    onPilih(nilai)
+    setBuka(false)
+  }
+
+  return (
+    <div ref={kotak}>
+      <button
+        type="button"
+        className="field flex items-center justify-between gap-3 text-left"
+        aria-haspopup="listbox"
+        aria-expanded={buka}
+        aria-label="Pilih dus"
+        onClick={() => setBuka((nilai) => !nilai)}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown") {
+            event.preventDefault()
+            if (!buka) setBuka(true)
+            else setSorot(indeks + 1)
+          } else if (event.key === "ArrowUp") {
+            event.preventDefault()
+            if (buka) setSorot(Math.max(0, indeks - 1))
+          } else if (event.key === "Enter" && buka) {
+            event.preventDefault()
+            const item = opsi[indeks]
+            if (item) pilih(item.nilai)
+          } else if (event.key === "Escape" && buka) {
+            event.preventDefault()
+            setBuka(false)
+          }
+        }}
+      >
+        <span className="text-mist-500">Pilih dus</span>
+        <ChevronDown size={18} className={cn("shrink-0 text-mist-400", buka && "rotate-180")} />
+      </button>
+      {buka && (
+        <div
+          ref={panel}
+          role="listbox"
+          aria-label="Pilih dus"
+          className="mt-1 overflow-y-auto rounded-xl border border-white/10 bg-ink-950"
+          style={{ maxHeight: "calc(5 * 2.5rem + 2px)" }}
+        >
+          {opsi.map((item, i) => (
+            <button
+              key={item.nilai}
+              type="button"
+              role="option"
+              data-indeks={i}
+              aria-selected={i === indeks}
+              className={cn("flex h-10 w-full items-center px-3 text-left", i === indeks ? "bg-white/10" : "hover:bg-white/5")}
+              onMouseEnter={() => setSorot(i)}
+              onClick={() => pilih(item.nilai)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 
 export function Susunan() {
   const siap = supabaseConfigured()
+  const [params] = useSearchParams()
+  const lokasi = params.get("lokasi") ?? ""
   const dus = useDusList()
   const susunan = useSusunan()
   const toast = useToast()
   const navigate = useNavigate()
   const qc = useQueryClient()
   const [grid, setGrid] = useState<string[][][] | null>(null)
+  const [dasar, setDasar] = useState<string | null>(null)
   const [aktif, setAktif] = useState<Posisi | null>(null)
   const [sasaran, setSasaran] = useState<Sasaran | null>(null)
+  const [lokasiAktif, setLokasiAktif] = useState(lokasi)
+
+  if (lokasi !== lokasiAktif) {
+    setLokasiAktif(lokasi)
+    setGrid(null)
+    setDasar(null)
+    setAktif(null)
+    setSasaran(null)
+  }
 
   useEffect(() => {
     if (!susunan.data || grid) return
-    setGrid(keGrid(susunan.data))
-  }, [susunan.data, grid])
+    const awalGrid = keGrid(susunan.data.filter((item) => item.lokasi === lokasi))
+    setGrid(awalGrid)
+    setDasar(JSON.stringify(awalGrid))
+  }, [susunan.data, grid, lokasi])
 
   const kode = useMemo(() => new Map((dus.data ?? []).map((item) => [item.id, item.kode])), [dus.data])
   const terpakai = useMemo(() => new Set((grid ?? []).flat(2)), [grid])
   const bebas = useMemo(
-    () => (dus.data ?? []).filter((item) => !sampel(item.kode) && !terpakai.has(item.id)).sort((a, b) => bandingKode(a.kode, b.kode)),
-    [dus.data, terpakai],
+    () => (dus.data ?? []).filter((item) => item.lokasi === lokasi && !sampel(item.kode) && !terpakai.has(item.id)).sort((a, b) => bandingKode(a.kode, b.kode)),
+    [dus.data, lokasi, terpakai],
   )
+  const dikenal = (dus.data ?? []).some((item) => item.lokasi === lokasi && !sampel(item.kode))
   const bentuk = ukuran(grid ?? [])
   const barisKosong = Boolean(sasaran && grid && !sasaran.atas && grid.length > 1 && grid[sasaran.baris]?.every((kolom) => kolom.length === 0))
   const sudahParkir = Boolean(sasaran && !sasaran.atas && sasaran.baris >= 0 && sasaran.kolom >= 0 && grid?.[sasaran.baris]?.[sasaran.kolom]?.length === 0)
@@ -143,8 +261,12 @@ export function Susunan() {
   )
 
   const simpan = useMutation({
-    mutationFn: () => simpanSusunan(rapatkan(grid ?? [])),
-    onSuccess: async () => {
+    mutationFn: () => {
+      const cuplikan = JSON.stringify(grid ?? [])
+      return simpanSusunan(lokasi, rapatkan(grid ?? [])).then(() => cuplikan)
+    },
+    onSuccess: async (cuplikan) => {
+      setDasar(cuplikan)
       await qc.invalidateQueries({ queryKey: ["susunan"] })
       toast("Susunan disimpan.")
     },
@@ -221,13 +343,17 @@ export function Susunan() {
 
   return (
     <div className="min-w-0">
-      <PageHeader icon={Layers} title="Susunan" subtitle="Panjang ke belakang, lebar ke samping, tinggi ke atas." back="/dus" />
+      <PageHeader icon={Layers} title="Susunan" subtitle="" back="/dus/susunan" />
       {!siap ? (
         <SetupCard />
       ) : memuat ? (
         <Loading letak="baris" />
-      ) : galat || grid === null ? (
-        <ErrorBox error={galat ?? new Error("Susunan tidak bisa dimuat.")} />
+      ) : galat ? (
+        <ErrorBox error={galat} />
+      ) : !dikenal ? (
+        <p className="text-sm text-mist-500">Lokasi tidak ditemukan.</p>
+      ) : grid === null ? (
+        <Loading letak="baris" />
       ) : (
         <>
           <div className="grid grid-cols-3 gap-2">
@@ -240,6 +366,7 @@ export function Susunan() {
               <BalokSusunan
                 grid={grid}
                 kode={kode}
+                tampak={`Tampak depan ${lokasi}`}
                 aktif={aktif}
                 onPilihDus={setAktif}
                 onKosong={(baris, kolom, atas) => setSasaran({ baris, kolom, atas })}
@@ -251,35 +378,22 @@ export function Susunan() {
             </div>
             <p className="px-3 text-center text-xs text-mist-500">Geser untuk memutar. Ketuk petak kosong untuk dus atau parkir. Tahan dus setengah detik untuk mengubah urutan.</p>
           </div>
-          <p className="mt-3 text-sm text-mist-500">Dus S tidak masuk tumpukan. Dus yang tidak dipilih dihitung setelah seluruh tingkat tumpukan. Dus di belakang baru diambil kalau tidak tertutup dus di depannya.</p>
           <div className="mt-6">
-            <FormActions onCancel={() => navigate("/dus")} pending={simpan.isPending} submitLabel="Simpan susunan" submitType="button" onSubmit={() => simpan.mutate()} />
+            <FormActions onCancel={() => navigate("/dus/susunan")} pending={simpan.isPending} submitLabel="Simpan susunan" submitType="button" onSubmit={() => simpan.mutate()} dirty={dasar !== JSON.stringify(grid)} />
           </div>
           {sasaran && (
             <Sheet title={sasaran.atas ? "Tambah di atas" : "Pilih dus"} onClose={() => setSasaran(null)}>
               {bebas.length === 0 && !bolehParkir ? (
                 <p className="text-sm text-mist-500">Semua dus sudah disusun.</p>
               ) : (
-                <select
-                  className="field"
-                  value=""
-                  aria-label="Pilih dus"
-                  onChange={(event) => {
-                    const nilai = event.target.value
+                <DaftarDus
+                  bebas={bebas}
+                  bolehParkir={bolehParkir}
+                  onPilih={(nilai) => {
                     if (nilai === "parkir") parkir()
-                    else if (nilai) pasang(nilai)
+                    else pasang(nilai)
                   }}
-                >
-                  {bolehParkir && <option value="parkir">Parkir</option>}
-                  <option value="" disabled hidden>
-                    Pilih dus
-                  </option>
-                  {bebas.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.kode}
-                    </option>
-                  ))}
-                </select>
+                />
               )}
               {barisKosong && (
                 <Button type="button" variant="ghost" className="mt-2 w-full" onClick={angkatBaris}>

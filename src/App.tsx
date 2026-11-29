@@ -11,6 +11,7 @@ import { HalamanDitolak, HalamanMasuk } from "./pages/Masuk"
 import { Pesanan } from "./pages/Pesanan"
 import { Pindah } from "./pages/Pindah"
 import { Susunan } from "./pages/Susunan"
+import { SusunanLokasi } from "./pages/SusunanLokasi"
 import { HalamanProfil } from "./pages/Profil"
 import { RiwayatPage } from "./pages/Riwayat"
 import { LinkButton, Loading, PageHeader } from "./components/ui"
@@ -46,7 +47,8 @@ export default function App() {
       <Route element={<AppShell />}>
         <Route index element={<Navigate to="/dus" replace />} />
         <Route path="dus" element={<DusList />} />
-        <Route path="dus/susunan" element={<Susunan />} />
+        <Route path="dus/susunan" element={<SusunanLokasi />} />
+        <Route path="dus/susunan/atur" element={<Susunan />} />
         <Route path="dus/baru" element={<DusForm />} />
         <Route path="dus/:id" element={<DusDetail />} />
         <Route path="dus/:id/edit" element={<DusForm />} />

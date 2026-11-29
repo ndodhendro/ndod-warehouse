@@ -158,6 +158,7 @@ export function DusDetail() {
               cancelClassName="!bg-ink-800 hover:!bg-ink-700"
               pending={simpan.isPending}
               submitType="button"
+              dirty
               onCancel={() => setDraft(Object.fromEntries(baris.map((row) => [row.barang_id, row.jumlah])))}
               onSubmit={async () => {
                 const adaYangKeluar = baris.some((row) => (draft?.[row.barang_id] ?? row.jumlah) === 0 && row.jumlah !== 0)
@@ -225,6 +226,7 @@ function TambahKeDus({
   const [catatan, setCatatan] = useState("")
   const [galat, setGalat] = useState<string | null>(null)
   const barang = katalog.find((item) => item.id === dipilih)
+  const kotor = dipilih !== null || jumlah !== 1 || catatan !== ""
 
   const simpan = useMutation({
     mutationFn: () => tambahIsi(dusId, dipilih!, jumlah, catatan),
@@ -272,7 +274,7 @@ function TambahKeDus({
             <input className="field" placeholder="Opsional" value={catatan} maxLength={200} onChange={(event) => setCatatan(event.target.value)} />
           </Field>
           {galat && <p className="text-sm text-clay-400">{galat}</p>}
-          <FormActions onCancel={onClose} pending={simpan.isPending} submitLabel="Masukkan ke dus" />
+          <FormActions onCancel={onClose} pending={simpan.isPending} submitLabel="Masukkan ke dus" dirty={kotor} />
         </form>
       )}
     </Sheet>

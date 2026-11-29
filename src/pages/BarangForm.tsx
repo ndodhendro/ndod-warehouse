@@ -23,6 +23,7 @@ export function BarangForm() {
   const query = useBarang(id)
   const katalog = useBarangList()
   const [form, setForm] = useState<BarangInput>({ ...awal, model: params.get("kode") ?? "" })
+  const [dasar, setDasar] = useState<BarangInput>(form)
   const [berkas, setBerkas] = useState<File | null>(null)
   const [hapusFoto, setHapusFoto] = useState(false)
   const [pratinjau, setPratinjau] = useState<string | null>(null)
@@ -30,13 +31,15 @@ export function BarangForm() {
 
   useEffect(() => {
     if (!query.data) return
-    setForm({
+    const tersimpan: BarangInput = {
       kode: query.data.kode,
       jenis: query.data.jenis,
       model: query.data.model,
       warna: query.data.warna,
       catatan: query.data.catatan ?? "",
-    })
+    }
+    setDasar(tersimpan)
+    setForm(tersimpan)
     setBerkas(null)
     setHapusFoto(false)
   }, [query.data])
@@ -81,6 +84,14 @@ export function BarangForm() {
   const tersimpan = (query.data?.total_pcs ?? 0) > 0
   const fotoLama = !hapusFoto ? query.data?.foto_url ?? null : null
   const tampilan = pratinjau ?? fotoLama
+  const kotor =
+    form.kode !== dasar.kode ||
+    form.jenis !== dasar.jenis ||
+    form.model !== dasar.model ||
+    form.warna !== dasar.warna ||
+    form.catatan !== dasar.catatan ||
+    berkas !== null ||
+    hapusFoto
 
   function pilihFoto(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -194,6 +205,7 @@ export function BarangForm() {
           onCancel={() => navigate(id ? `/barang/${id}` : "/barang")}
           pending={simpan.isPending}
           submitLabel="Simpan"
+          dirty={kotor}
         />
       </form>
       {id && (

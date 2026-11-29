@@ -51,6 +51,47 @@ function pojok(kolom: number, baris: number, tingkat: number, sudut: number) {
   ]
 }
 
+type SelPoros = { kolom: number; baris: number; puncak: number; inti: boolean }
+type TandaPoros = { u: number; v: number; padX: number; padY: number }
+
+function bingkaiPoros(sel: SelPoros[], tanda: TandaPoros) {
+  const dasar = sel.some((item) => item.inti) ? sel.filter((item) => item.inti) : sel
+  let minU = Infinity
+  let maxU = -Infinity
+  let minV = Infinity
+  let maxV = -Infinity
+  let puncak = -1
+  for (const item of dasar) {
+    minU = Math.min(minU, item.kolom)
+    maxU = Math.max(maxU, item.kolom)
+    minV = Math.min(minV, item.baris)
+    maxV = Math.max(maxV, item.baris)
+    puncak = Math.max(puncak, item.puncak)
+  }
+  const u = (minU + maxU) / 2
+  const v = (minV + maxV) / 2
+  const yPoros = puncak >= 0 ? (-puncak * TINGGI + TINGGI) / 2 : TINGGI
+  let setengahX = 0
+  let setengahY = 0
+  const liput = (du: number, dv: number, y: number, padX = 0, padY = 0) => {
+    const jari = Math.hypot(du, dv)
+    setengahX = Math.max(setengahX, jari * SKALA_X + padX)
+    setengahY = Math.max(setengahY, jari * SKALA_Z + Math.abs(y - yPoros) + padY)
+  }
+  for (const item of sel) {
+    for (const eu of [-0.5, 0.5]) {
+      for (const ev of [-0.5, 0.5]) {
+        const du = item.kolom + eu - u
+        const dv = item.baris + ev - v
+        liput(du, dv, item.puncak >= 0 ? -item.puncak * TINGGI : TINGGI)
+        if (item.puncak >= 0) liput(du, dv, TINGGI)
+      }
+    }
+  }
+  liput(tanda.u - u, tanda.v - v, 0, tanda.padX, tanda.padY)
+  return { u, v, yPoros, setengahX: setengahX + PINGGIR, setengahY: setengahY + PINGGIR }
+}
+
 function susunUlang(kolom: string[], dariAtas: number, keAtas: number) {
   const visual = [...kolom].reverse()
   const [item] = visual.splice(dariAtas, 1)
@@ -240,6 +281,7 @@ function TulisanDus({ x, y, nama, muka, id }: { x: number; y: number; nama: stri
 export function BalokSusunan({
   grid,
   kode,
+  tampak,
   aktif,
   onPilihDus,
   onKosong,
@@ -250,6 +292,7 @@ export function BalokSusunan({
 }: {
   grid: string[][][]
   kode: Map<string, string>
+  tampak: string
   aktif: Posisi | null
   onPilihDus: (posisi: Posisi) => void
   onKosong: (baris: number, kolom: number, atas: boolean) => void
@@ -353,42 +396,28 @@ export function BalokSusunan({
     .map((item) => ({ ...item, az: keLayar(item.kolom, item.baris, 0, sudut).az }))
     .sort((a, b) => a.az - b.az || a.baris - b.baris || a.kolom - b.kolom)
 
-  let minX = Infinity
-  let minY = Infinity
-  let maxX = -Infinity
-  let maxY = -Infinity
-  const ikut = (titik: Titik) => {
-    minX = Math.min(minX, titik.x)
-    minY = Math.min(minY, titik.y)
-    maxX = Math.max(maxX, titik.x)
-    maxY = Math.max(maxY, titik.y)
-  }
-  for (const item of daftar) {
-    const tumpukan = grid[item.baris]?.[item.kolom] ?? []
-    pojok(item.kolom, item.baris, 0, sudut).forEach((titik) => ikut(item.macam === "isi" ? titik : { x: titik.x, y: titik.y + TINGGI }))
-    tumpukan.forEach((_, tingkat) => {
-      const titik = pojok(item.kolom, item.baris, tingkat, sudut)
-      titik.forEach((pojokTitik) => {
-        ikut(pojokTitik)
-        ikut({ x: pojokTitik.x, y: pojokTitik.y + TINGGI })
-      })
-      const tulisan = letakTulisan(titik, sudut)
-      ikut({ x: tulisan.x - 18, y: tulisan.y - 8 })
-      ikut({ x: tulisan.x + 18, y: tulisan.y + 8 })
-    })
-    if (tumpukan.length > 0) pojok(item.kolom, item.baris, tumpukan.length, sudut).forEach(ikut)
-  }
-  const uTengah = (Math.min(...daftar.map((item) => item.kolom)) + Math.max(...daftar.map((item) => item.kolom))) / 2
-  const tanda = keLayar(uTengah, Math.min(...daftar.map((item) => item.baris)) - 2.2, 0, sudut)
-  ikut({ x: tanda.x - 58, y: tanda.y - 12 })
-  ikut({ x: tanda.x + 58, y: tanda.y + 12 })
-
-  const lebar = maxX - minX + PINGGIR * 2
-  const tinggiGambar = maxY - minY + PINGGIR * 2
+  const minKolom = Math.min(...daftar.map((item) => item.kolom))
+  const maxKolom = Math.max(...daftar.map((item) => item.kolom))
+  const minBaris = Math.min(...daftar.map((item) => item.baris))
+  const uTengah = (minKolom + maxKolom) / 2
+  const pinggirTanda = Math.max(58, Math.ceil(tampak.length * 4))
+  const bingkai = bingkaiPoros(
+    daftar.map((item) => ({
+      kolom: item.kolom,
+      baris: item.baris,
+      puncak: (grid[item.baris]?.[item.kolom]?.length ?? 0) - 1,
+      inti: item.macam !== "halo",
+    })),
+    { u: uTengah, v: minBaris - 2.2, padX: pinggirTanda, padY: 12 },
+  )
+  const titikPoros = keLayar(bingkai.u, bingkai.v, 0, sudut)
+  const lebar = bingkai.setengahX * 2
+  const tinggiGambar = bingkai.setengahY * 2
+  const tanda = keLayar(uTengah, minBaris - 2.2, 0, sudut)
   const indeksDepan = urutan.findIndex((item) => item.az > tanda.az)
   const tulisanDepan = (
     <text x={tanda.x} y={tanda.y} textAnchor="middle" dominantBaseline="middle" fill="#c5cec6" fontSize={12} fontWeight={700} fontFamily="Manrope, sans-serif" pointerEvents="none">
-      tampak depan
+      {tampak}
     </text>
   )
   const fokus = seret ? { baris: seret.barisAsal, kolom: seret.kolomAsal } : aktif
@@ -570,7 +599,7 @@ export function BalokSusunan({
       ref={svgRef}
       width={lebar}
       height={tinggiGambar}
-      viewBox={`${minX - PINGGIR} ${minY - PINGGIR} ${lebar} ${tinggiGambar}`}
+      viewBox={`${titikPoros.x - bingkai.setengahX} ${titikPoros.y + bingkai.yPoros - bingkai.setengahY} ${lebar} ${tinggiGambar}`}
       role="group"
       aria-label="Balok susunan. Geser mendatar untuk memutar. Tahan dus untuk mengurutkan."
       className="block shrink-0 touch-none select-none"
@@ -698,9 +727,9 @@ function PetakKosong({
   onPilih: () => void
 }) {
   const mentah = pojok(kolom, baris, tingkat, sudut)
-  const titik = atas ? mentah : mentah.map((item) => ({ x: item.x, y: item.y + TINGGI }))
+  const titik = mentah.map((item) => ({ x: item.x, y: item.y + TINGGI }))
   const pusatMentah = keLayar(kolom, baris, tingkat, sudut)
-  const pusat = atas ? pusatMentah : { ...pusatMentah, y: pusatMentah.y + TINGGI }
+  const pusat = { ...pusatMentah, y: pusatMentah.y + TINGGI }
   const label = atas ? `Tambah di atas baris ${baris + 1} kolom ${kolom + 1}` : macam === "parkir" ? `Parkir baris ${baris + 1} kolom ${kolom + 1}` : `Petak kosong baris ${baris + 1} kolom ${kolom + 1}`
   return (
     <g
@@ -719,15 +748,15 @@ function PetakKosong({
         }
       }}
     >
-      <polygon points={rangkaian(titik)} fill={macam === "parkir" ? "rgba(238,77,45,0.08)" : "rgba(255,255,255,0.03)"} stroke={macam === "parkir" ? "rgba(238,77,45,0.85)" : "rgba(255,255,255,0.28)"} strokeDasharray="3 3" strokeWidth={macam === "parkir" ? 1.5 : 1} />
+      <polygon points={rangkaian(titik)} fill={macam === "parkir" ? "rgba(238,77,45,0.08)" : atas ? "rgba(238,77,45,0.16)" : "rgba(255,255,255,0.03)"} stroke={macam === "parkir" || atas ? "rgba(238,77,45,0.9)" : "rgba(255,255,255,0.28)"} strokeDasharray="3 3" strokeWidth={macam === "parkir" || atas ? 1.5 : 1} />
       {macam === "parkir" ? (
         <text x={pusat.x} y={pusat.y + 1} textAnchor="middle" dominantBaseline="middle" fill="#f0b2a4" fontSize={8} fontWeight={700} fontFamily="Manrope, sans-serif" pointerEvents="none">
           parkir
         </text>
       ) : (
         <>
-          <line x1={pusat.x - 6} y1={pusat.y} x2={pusat.x + 6} y2={pusat.y} stroke="#c5cec6" strokeWidth={1.5} pointerEvents="none" />
-          <line x1={pusat.x} y1={pusat.y - 6} x2={pusat.x} y2={pusat.y + 6} stroke="#c5cec6" strokeWidth={1.5} pointerEvents="none" />
+          <line x1={pusat.x - 6} y1={pusat.y} x2={pusat.x + 6} y2={pusat.y} stroke={atas ? "#9a3412" : "#c5cec6"} strokeWidth={1.5} pointerEvents="none" />
+          <line x1={pusat.x} y1={pusat.y - 6} x2={pusat.x} y2={pusat.y + 6} stroke={atas ? "#9a3412" : "#c5cec6"} strokeWidth={1.5} pointerEvents="none" />
         </>
       )}
     </g>

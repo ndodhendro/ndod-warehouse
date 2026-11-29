@@ -21,14 +21,17 @@ export function DusForm() {
   const query = useDus(id)
   const daftar = useDusList()
   const [form, setForm] = useState<DusInput>({ ...kosong, kode: params.get("kode")?.toUpperCase() ?? "" })
+  const [dasar, setDasar] = useState<DusInput>(form)
 
   useEffect(() => {
     if (!query.data) return
-    setForm({
+    const tersimpan: DusInput = {
       kode: query.data.kode,
       lokasi: query.data.lokasi ?? "",
       catatan: query.data.catatan ?? "",
-    })
+    }
+    setDasar(tersimpan)
+    setForm(tersimpan)
   }, [query.data])
 
   const lokasiSaran = useMemo(
@@ -67,6 +70,7 @@ export function DusForm() {
   }
 
   const berisi = (query.data?.total_pcs ?? 0) > 0
+  const kotor = form.kode !== dasar.kode || form.lokasi !== dasar.lokasi || form.catatan !== dasar.catatan
 
   return (
     <div>
@@ -107,6 +111,7 @@ export function DusForm() {
           onCancel={() => navigate(id ? `/dus/${id}` : "/dus")}
           pending={simpan.isPending}
           submitLabel="Simpan"
+          dirty={kotor}
         />
       </form>
       {id && (

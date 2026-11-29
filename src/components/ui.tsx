@@ -62,6 +62,7 @@ export function FormActions({
   submitType = "submit",
   onSubmit,
   cancelClassName,
+  dirty = false,
 }: {
   onCancel: () => void
   cancelLabel?: string
@@ -71,10 +72,12 @@ export function FormActions({
   submitType?: "submit" | "button"
   onSubmit?: () => void
   cancelClassName?: string
+  dirty?: boolean
 }) {
+  const batalkan = useBatalkan()
   return (
     <div className="flex gap-2">
-      <Button type="button" variant="ghost" className={cn("min-w-0 flex-1", cancelClassName)} disabled={pending} onClick={onCancel}>
+      <Button type="button" variant="ghost" className={cn("min-w-0 flex-1", cancelClassName)} disabled={pending} onClick={() => void batalkan(onCancel, dirty)}>
         {cancelLabel}
       </Button>
       <Button type={submitType} className="min-w-0 flex-1 whitespace-normal px-3 text-center leading-tight" disabled={pending} onClick={onSubmit}>
@@ -283,6 +286,7 @@ type ConfirmOptions = {
   title: string
   body: string
   confirmLabel?: string
+  cancelLabel?: string
   danger?: boolean
 }
 
@@ -290,6 +294,25 @@ const ConfirmContext = createContext<(options: ConfirmOptions) => Promise<boolea
 
 export function useConfirm() {
   return useContext(ConfirmContext)
+}
+
+export function useBatalkan() {
+  const confirm = useConfirm()
+  return useCallback((lanjut: () => void, kotor: boolean) => {
+    if (!kotor) {
+      lanjut()
+      return Promise.resolve()
+    }
+    return confirm({
+      title: "Buang perubahan?",
+      body: "Perubahan yang belum disimpan akan hilang.",
+      confirmLabel: "Buang",
+      cancelLabel: "Tetap edit",
+      danger: true,
+    }).then((ya) => {
+      if (ya) lanjut()
+    })
+  }, [confirm])
 }
 
 export function ConfirmProvider({ children }: { children: ReactNode }) {
@@ -310,13 +333,13 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     <ConfirmContext.Provider value={confirm}>
       {children}
       {state && (
-        <div className="fixed inset-0 z-50 grid place-items-end bg-black/60 p-4 sm:place-items-center">
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4">
           <div className="w-full max-w-sm rounded-3xl border border-white/10 bg-ink-900 p-5 shadow-card" role="alertdialog" aria-modal="true">
             <h2 className="text-lg font-semibold">{state.title}</h2>
-            <p className="mt-2 text-sm text-mist-300">{state.body}</p>
+            <p className="mt-2 max-h-[50dvh] overflow-y-auto whitespace-pre-line text-sm text-mist-300">{state.body}</p>
             <div className="mt-5 flex justify-end gap-2">
               <Button variant="ghost" onClick={() => tutup(false)}>
-                Batal
+                {state.cancelLabel ?? "Batal"}
               </Button>
               <Button variant={state.danger ? "danger" : "primary"} onClick={() => tutup(true)}>
                 {state.confirmLabel ?? "Lanjut"}

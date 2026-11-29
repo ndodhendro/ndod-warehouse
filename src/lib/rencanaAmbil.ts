@@ -3,6 +3,7 @@ import { bandingKode } from "./format"
 export type LetakDus = {
   dusId: string
   kode: string
+  lokasi?: string | null
   baris: number | null
   kolom: number | null
   tingkat: number | null
@@ -52,8 +53,10 @@ function golongan(kode: string) {
 function kedalaman(letak: LetakDus, semua: LetakDus[]) {
   const { kolom, tingkat, baris } = letak
   if (kolom === null || tingkat === null || baris === null) return null
-  const diAtas = semua.filter((item) => item.kolom === kolom && item.baris === baris && item.tingkat !== null && item.tingkat > tingkat).length
-  const diDepan = semua.filter((item) => item.kolom === kolom && item.baris !== null && item.baris < baris && item.tingkat !== null && item.tingkat >= tingkat).length
+  const lokasi = letak.lokasi ?? null
+  const satu = semua.filter((item) => (item.lokasi ?? null) === lokasi)
+  const diAtas = satu.filter((item) => item.kolom === kolom && item.baris === baris && item.tingkat !== null && item.tingkat > tingkat).length
+  const diDepan = satu.filter((item) => item.kolom === kolom && item.baris !== null && item.baris < baris && item.tingkat !== null && item.tingkat >= tingkat).length
   return diAtas + diDepan
 }
 

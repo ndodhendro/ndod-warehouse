@@ -376,6 +376,7 @@ export async function ambilSebaranEkspor() {
 
 export type KolomSusunan = {
   id: string
+  lokasi: string
   baris: number
   urutan: number
   dusId: string[]
@@ -389,23 +390,26 @@ export type StokDusBaris = {
 }
 
 export async function listSusunan() {
-  const { data, error } = await db().from("susunan_kolom").select("id, baris, urutan, susunan_dus(dus_id, tingkat)").order("baris").order("urutan")
+  const { data, error } = await db().from("susunan_kolom").select("id, lokasi, baris, urutan, susunan_dus(dus_id, tingkat)").order("lokasi").order("baris").order("urutan")
   if (error) throw error
-  return ((data ?? []) as Row[]).map((row) => {
+  return ((data ?? []) as Row[]).flatMap((row) => {
+    const lokasi = teks(row.lokasi)
+    if (!lokasi) return []
     const isi = ((row.susunan_dus ?? []) as Row[])
       .map((item) => ({ dusId: String(item.dus_id), tingkat: angka(item.tingkat) }))
       .sort((a, b) => a.tingkat - b.tingkat)
-    return {
+    return [{
       id: String(row.id),
+      lokasi,
       baris: angka(row.baris) || 1,
       urutan: angka(row.urutan),
       dusId: isi.map((item) => item.dusId),
-    } satisfies KolomSusunan
+    } satisfies KolomSusunan]
   })
 }
 
-export async function simpanSusunan(susunan: string[][][]) {
-  const { error } = await db().rpc("simpan_susunan", { p_kolom: susunan })
+export async function simpanSusunan(lokasi: string, susunan: string[][][]) {
+  const { error } = await db().rpc("simpan_susunan", { p_lokasi: lokasi, p_kolom: susunan })
   if (error) throw error
 }
 
