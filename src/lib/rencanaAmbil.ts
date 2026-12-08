@@ -1,4 +1,4 @@
-import { bandingKode } from "./format"
+import { bandingKode, dusDitumpuk } from "./format"
 
 export type LetakDus = {
   dusId: string
@@ -46,7 +46,8 @@ type Opsi = { ambil: Ambil[]; partial: number; dus: string[] }
 function golongan(kode: string) {
   const awal = kode.trim().toUpperCase()
   if (awal.startsWith("S")) return "s"
-  if (awal.startsWith("D")) return "d"
+  if (awal.startsWith("R")) return "r"
+  if (dusDitumpuk(awal)) return "d"
   return "lain"
 }
 
@@ -222,12 +223,17 @@ function kelompokkan(letak: LetakDus[], stok: StokDus[]) {
   }
 
   const tingkat = new Map<number, Kandidat[]>()
+  const terbuka: Kandidat[] = []
   const luar: Kandidat[] = []
   const sampel: Kandidat[] = []
   let terdalam = -1
   for (const dus of kandidat.values()) {
     const posisi = peta.get(dus.dusId)
     const jenis = golongan(posisi?.kode ?? dus.kode)
+    if (jenis === "r") {
+      terbuka.push(dus)
+      continue
+    }
     if (jenis === "s") {
       sampel.push(dus)
       continue
@@ -242,7 +248,7 @@ function kelompokkan(letak: LetakDus[], stok: StokDus[]) {
     }
     luar.push(dus)
   }
-  const urutan: Kandidat[][] = []
+  const urutan: Kandidat[][] = [terbuka]
   for (let dalam = 0; dalam <= terdalam; dalam += 1) urutan.push(tingkat.get(dalam) ?? [])
   urutan.push(luar)
   urutan.push(sampel)

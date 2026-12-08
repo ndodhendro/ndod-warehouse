@@ -53,6 +53,11 @@ export function dusSample(dus: { kode: string }) {
   return dus.kode.trim().toUpperCase() === "S0"
 }
 
+export function dusDitumpuk(kode: string) {
+  const awal = kode.trim().toUpperCase()
+  return awal.startsWith("D") || awal.startsWith("BTL")
+}
+
 export function bandingDus(a: { kode: string }, b: { kode: string }) {
   const prioritas = Number(dusSample(b)) - Number(dusSample(a))
   if (prioritas !== 0) return prioritas

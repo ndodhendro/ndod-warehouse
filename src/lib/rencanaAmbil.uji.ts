@@ -136,4 +136,87 @@ sama(
   { baris: ["D10:mint:4"], kurang: [] },
 )
 
+const tumpukanBtl: LetakDus[] = [
+  { dusId: "BTL1", kode: "BTL1", lokasi: "Teras", baris: 1, kolom: 1, tingkat: 1 },
+  { dusId: "BTL16", kode: "BTL16", lokasi: "Teras", baris: 1, kolom: 1, tingkat: 2 },
+]
+sama(
+  "btl di atas lebih dulu",
+  ringkas(rencanaAmbil(
+    [{ barangId: "cars", jumlah: 1 }],
+    tumpukanBtl,
+    stok([["BTL1", "cars", 6], ["BTL16", "cars", 5]]),
+  )),
+  { baris: ["BTL16:cars:1"], kurang: [] },
+)
+
+const sejajarBtl: LetakDus[] = [
+  { dusId: "BTL1", kode: "BTL1", lokasi: "Teras", baris: 1, kolom: 1, tingkat: 1 },
+  { dusId: "BTL16", kode: "BTL16", lokasi: "Teras", baris: 1, kolom: 2, tingkat: 1 },
+]
+sama(
+  "btl sama mudah, kode lebih kecil",
+  ringkas(rencanaAmbil(
+    [{ barangId: "cars", jumlah: 1 }],
+    sejajarBtl,
+    stok([["BTL1", "cars", 6], ["BTL16", "cars", 5]]),
+  )),
+  { baris: ["BTL1:cars:1"], kurang: [] },
+)
+
+const tertutupCampuran: LetakDus[] = [
+  { dusId: "D01", kode: "D01", lokasi: "Teras", baris: 1, kolom: 1, tingkat: 1 },
+  { dusId: "BTL1", kode: "BTL1", lokasi: "Teras", baris: 2, kolom: 1, tingkat: 1 },
+  { dusId: "BTL16", kode: "BTL16", lokasi: "Teras", baris: 1, kolom: 2, tingkat: 1 },
+]
+sama(
+  "btl tertutup dus d",
+  ringkas(rencanaAmbil(
+    [{ barangId: "cars", jumlah: 1 }],
+    tertutupCampuran,
+    stok([["BTL1", "cars", 6], ["BTL16", "cars", 5], ["D01", "lain", 1]]),
+  )),
+  { baris: ["BTL16:cars:1"], kurang: [] },
+)
+
+const rakTerbuka: LetakDus[] = [
+  { dusId: "R1", kode: "R1", lokasi: "Teras", baris: 2, kolom: 1, tingkat: 1 },
+  { dusId: "BTL16", kode: "BTL16", lokasi: "Teras", baris: 1, kolom: 1, tingkat: 2 },
+  { dusId: "D01", kode: "D01", lokasi: "Teras", baris: 1, kolom: 1, tingkat: 1 },
+  { dusId: "S0", kode: "S0", baris: null, kolom: null, tingkat: null },
+]
+sama(
+  "rak terbuka lebih dulu dari dus yang mudah",
+  ringkas(rencanaAmbil(
+    [{ barangId: "cars", jumlah: 1 }],
+    rakTerbuka,
+    stok([["R1", "cars", 4], ["BTL16", "cars", 1], ["D01", "cars", 1], ["S0", "cars", 1]]),
+  )),
+  { baris: ["R1:cars:1"], kurang: [] },
+)
+
+sama(
+  "sisa setelah rak terbuka",
+  ringkas(rencanaAmbil(
+    [{ barangId: "cars", jumlah: 6 }],
+    rakTerbuka,
+    stok([["R1", "cars", 2], ["BTL16", "cars", 5], ["D01", "cars", 5], ["S0", "cars", 1]]),
+  )),
+  { baris: ["BTL16:cars:4", "R1:cars:2"], kurang: [] },
+)
+
+const duaRak: LetakDus[] = [
+  { dusId: "R2", kode: "R2", baris: null, kolom: null, tingkat: null },
+  { dusId: "R1", kode: "R1", baris: null, kolom: null, tingkat: null },
+]
+sama(
+  "dua rak, kode lebih kecil",
+  ringkas(rencanaAmbil(
+    [{ barangId: "cars", jumlah: 1 }],
+    duaRak,
+    stok([["R2", "cars", 3], ["R1", "cars", 3]]),
+  )),
+  { baris: ["R1:cars:1"], kurang: [] },
+)
+
 console.log("rencana ambil lulus")

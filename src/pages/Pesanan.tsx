@@ -12,7 +12,7 @@ import { Badge, Button, Card, ErrorBox, GulirTengah, Loading, PageHeader, useBat
 import { keluarkanPesanan } from "../lib/api"
 import { useDrafPesanan, useTandaSelesai } from "../lib/drafPesanan"
 import { pesanError } from "../lib/errors"
-import { bandingKode, formatAngka, labelBarang, labelJenis } from "../lib/format"
+import { bandingKode, dusDitumpuk, formatAngka, labelBarang, labelJenis } from "../lib/format"
 import { useBarangList, useDusList, useStokDus, useSusunan } from "../lib/queries"
 import { rencanaAmbil, type LetakDus } from "../lib/rencanaAmbil"
 import { useSesi } from "../lib/sesi"
@@ -233,7 +233,7 @@ export function Pesanan() {
   }
   const tanpaTingkat = rencana.baris.some((item) => {
     const posisi = letak.find((barisLetak) => barisLetak.dusId === item.dusId)
-    return Boolean(posisi && posisi.baris === null && posisi.kode.trim().toUpperCase().startsWith("D"))
+    return Boolean(posisi && posisi.baris === null && dusDitumpuk(posisi.kode))
   })
 
   return (
@@ -285,7 +285,7 @@ export function Pesanan() {
           )}
           {tanpaTingkat && baris.length > 0 && (
             <p className="mt-4 text-sm text-mist-500">
-              Susunan belum diisi. Dus D dihitung tanpa tingkat tumpukan.{" "}
+              Susunan belum diisi. Dus D dan BTL dihitung tanpa tingkat tumpukan.{" "}
               <Link to="/dus/susunan" className="text-amber-300">Isi susunan</Link>
             </p>
           )}
