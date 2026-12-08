@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { MapPin, Pencil, Plus } from "lucide-react"
 import { FotoBarang } from "../components/FotoBarang"
+import { LabelHarga } from "../components/Harga"
 import { LabelWarna } from "../components/LabelWarna"
 import { PengaturJumlah } from "../components/PengaturJumlah"
 import { PilihBarang } from "../components/PilihBarang"
@@ -135,13 +136,16 @@ export function DusDetail() {
                       <LabelWarna nama={row.barang.warna} className="block text-sm text-mist-500" />
                       {jumlah === 0 && <span className="mt-1 block text-xs text-clay-400">Akan dikeluarkan saat disimpan</span>}
                     </Link>
-                    <PengaturJumlah
-                      nilai={jumlah}
-                      min={0}
-                      max={1000000}
-                      label={row.barang.model}
-                      onUbah={(berikutnya) => setDraft((now) => ({ ...(now ?? {}), [row.barang_id]: berikutnya }))}
-                    />
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <LabelHarga nilai={row.barang.harga} />
+                      <PengaturJumlah
+                        nilai={jumlah}
+                        min={0}
+                        max={1000000}
+                        label={row.barang.model}
+                        onUbah={(berikutnya) => setDraft((now) => ({ ...(now ?? {}), [row.barang_id]: berikutnya }))}
+                      />
+                    </div>
                   </div>
                 )
               })}

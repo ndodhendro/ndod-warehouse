@@ -7,7 +7,7 @@ import { SetupCard } from "../components/SetupCard"
 import { ErrorBox, FormActions, GulirTengah, Loading, PageHeader, Sheet, Stat, cn, useToast } from "../components/ui"
 import { simpanSusunan, type KolomSusunan } from "../lib/api"
 import { pesanError } from "../lib/errors"
-import { bandingKode } from "../lib/format"
+import { bandingDus } from "../lib/format"
 import { useDusList, useSusunan } from "../lib/queries"
 import { supabaseConfigured } from "../lib/supabase"
 
@@ -254,7 +254,7 @@ export function Susunan() {
   const kode = useMemo(() => new Map((dus.data ?? []).map((item) => [item.id, item.kode])), [dus.data])
   const terpakai = useMemo(() => new Set((grid ?? []).flat(2)), [grid])
   const bebas = useMemo(
-    () => (dus.data ?? []).filter((item) => item.lokasi === lokasi && !sampel(item.kode) && !terpakai.has(item.id)).sort((a, b) => bandingKode(a.kode, b.kode)),
+    () => (dus.data ?? []).filter((item) => item.lokasi === lokasi && !sampel(item.kode) && !terpakai.has(item.id)).sort((a, b) => bandingDus(a, b)),
     [dus.data, lokasi, terpakai],
   )
   const dikenal = (dus.data ?? []).some((item) => item.lokasi === lokasi && !sampel(item.kode))

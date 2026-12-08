@@ -14,7 +14,7 @@ import type {
   SebaranDus,
 } from "../types"
 import { hapusBerkasFoto, pathKecil, tautanFoto, unggahFoto } from "./foto"
-import { bandingDus, bandingKode, kosongJadiNull, labelJenis, normKode, normTeks } from "./format"
+import { HARGA_MAKS, bandingDus, bandingKode, kosongJadiNull, labelJenis, normKode, normTeks } from "./format"
 import { db } from "./supabase"
 
 type Row = Record<string, unknown>
@@ -62,6 +62,7 @@ function mapBarangRingkas(row: Row, tautan: ReadonlyMap<string, string> = new Ma
     jenis: jenisBarang(row.jenis),
     model: String(row.model),
     warna: String(row.warna),
+    harga: angka(row.harga),
     foto_kecil_url: foto.foto_kecil_url,
     foto_url: foto.foto_url,
   }
@@ -113,7 +114,7 @@ async function bacaFotoPath(id: string) {
 export async function listDus() {
   const { data, error } = await db().from("v_dus_ringkas").select("*")
   if (error) throw error
-  return ((data ?? []) as Row[]).map(mapDus).sort((a, b) => bandingKode(a.kode, b.kode))
+  return ((data ?? []) as Row[]).map(mapDus).sort((a, b) => bandingDus(a, b))
 }
 
 export async function getDus(id: string) {
@@ -122,17 +123,33 @@ export async function getDus(id: string) {
   return data ? mapDus(data as Row) : null
 }
 
+function pilihKolomIsi(harga: boolean, foto: boolean) {
+  const kolom = ["id", "kode", "jenis", "model", "warna", harga ? "harga" : "", foto ? "foto_path" : ""].filter(Boolean).join(", ")
+  return `id, dus_id, barang_id, jumlah, barang:barang_id(${kolom})`
+}
+
 export async function listIsiDus(dusId: string) {
-  const denganFoto = "id, dus_id, barang_id, jumlah, barang:barang_id(id, kode, jenis, model, warna, foto_path)"
-  const tanpaFoto = "id, dus_id, barang_id, jumlah, barang:barang_id(id, kode, jenis, model, warna)"
-  const pertama = await db().from("isi_dus").select(denganFoto).eq("dus_id", dusId)
-  let data: unknown = pertama.data
-  if (pertama.error) {
-    if (!/foto_path|schema cache|does not exist/i.test(`${pertama.error.message} ${pertama.error.details ?? ""}`)) throw pertama.error
-    const kedua = await db().from("isi_dus").select(tanpaFoto).eq("dus_id", dusId)
-    if (kedua.error) throw kedua.error
-    data = kedua.data
+  const urutan: Array<[boolean, boolean]> = [
+    [true, true],
+    [false, true],
+    [true, false],
+    [false, false],
+  ]
+  let data: unknown = null
+  let terakhir: { message: string; details?: string } | null = null
+  for (const [harga, foto] of urutan) {
+    const hasil = await db().from("isi_dus").select(pilihKolomIsi(harga, foto)).eq("dus_id", dusId)
+    if (!hasil.error) {
+      data = hasil.data
+      terakhir = null
+      break
+    }
+    terakhir = hasil.error
+    const pesan = `${hasil.error.message} ${hasil.error.details ?? ""}`
+    const kolomHilang = (harga && /harga/i.test(pesan)) || (foto && /foto_path/i.test(pesan))
+    if (!kolomHilang && !/schema cache|does not exist/i.test(pesan)) throw hasil.error
   }
+  if (terakhir) throw terakhir
   const rows = ((data ?? []) as Row[])
   const paths: string[] = []
   for (const row of rows) {
@@ -236,10 +253,12 @@ export async function simpanBarang(id: string | null, input: BarangInput, foto: 
     jenis: input.jenis,
     model,
     warna: normTeks(input.warna),
+    harga: input.harga,
     catatan: kosongJadiNull(input.catatan),
   }
   if (!payload.model) throw new Error("Model wajib diisi.")
   if (!payload.warna) throw new Error("Warna wajib diisi.")
+  if (!Number.isInteger(input.harga) || input.harga < 0 || input.harga > HARGA_MAKS) throw new Error("Harga tidak wajar.")
   if (payload.jenis !== "tas" && payload.jenis !== "botol" && payload.jenis !== "kotak") throw new Error("Pilih jenis barang.")
 
   if (!id) {
@@ -371,7 +390,7 @@ export async function ambilSebaranEkspor() {
       } satisfies BarisEkspor
     })
     .filter((baris): baris is BarisEkspor => baris !== null)
-    .sort((a, b) => bandingKode(a.dus_kode, b.dus_kode) || bandingKode(a.barang_kode, b.barang_kode))
+    .sort((a, b) => bandingDus({ kode: a.dus_kode }, { kode: b.dus_kode }) || bandingKode(a.barang_kode, b.barang_kode))
 }
 
 export type KolomSusunan = {

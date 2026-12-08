@@ -1,8 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react"
 import { ChevronDown, X } from "lucide-react"
+import { LabelHarga } from "./Harga"
 import { LabelWarna } from "./LabelWarna"
 import { Loading, cn } from "./ui"
-import { cocokKata, labelBarang, labelJenis } from "../lib/format"
+import { cocokKata, formatAngka, labelBarang, labelJenis } from "../lib/format"
 import type { Barang } from "../types"
 
 export function PilihBarang({
@@ -163,7 +164,7 @@ export function PilihBarang({
           role="listbox"
           aria-labelledby={`${daftarId}-label`}
           className={cn("mt-1 overflow-y-auto rounded-xl border border-white/10 bg-ink-950", maksTampil == null && "max-h-56")}
-          style={maksTampil != null ? { maxHeight: `calc(${maksTampil} * 2.5rem + 2px)` } : undefined}
+          style={maksTampil != null ? { maxHeight: `calc(${maksTampil} * 3.25rem + 2px)` } : undefined}
         >
           {memuat && <Loading letak="baris" />}
           {!memuat && daftar.length === 0 && <p className="px-3 py-3 text-sm text-mist-500">Tidak ada barang yang cocok.</p>}
@@ -181,11 +182,16 @@ export function PilihBarang({
               onClick={() => pilih(item.id)}
               className={cn(
                 "block w-full px-3 py-2 text-left",
-                maksTampil != null && "h-10",
                 dipilih === item.id ? "bg-amber-500/15" : i === indeks ? "bg-white/10" : "hover:bg-white/5",
               )}
             >
-              <span className="block truncate font-medium">{labelJenis(item.jenis)} · {item.model} · <LabelWarna nama={item.warna} /></span>
+              <span className="flex items-center justify-between gap-3">
+                <span className="min-w-0 truncate font-medium">{labelJenis(item.jenis)} · {item.model} · <LabelWarna nama={item.warna} /></span>
+                <span className="shrink-0 text-right">
+                  <LabelHarga nilai={item.harga} className="block text-xs" />
+                  <span className="block text-[11px] tabular-nums text-mist-500">{formatAngka(item.total_pcs)} pcs</span>
+                </span>
+              </span>
             </button>
           ))}
         </div>

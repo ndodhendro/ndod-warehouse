@@ -1,3 +1,17 @@
+import type { JenisBarang } from "../types"
+
+export const warnaJenis: Record<JenisBarang, string> = {
+  tas: "#ff7d66",
+  botol: "#8ee0cb",
+  kotak: "#d7c4f5",
+}
+
+export const kelasTeksJenis: Record<JenisBarang, string> = {
+  tas: "font-semibold text-amber-300",
+  botol: "font-semibold text-teal-300",
+  kotak: "font-semibold text-lilac-300",
+}
+
 const peta: Record<string, string> = {
   "astronot blue": "#9eb6ff",
   "baby pink": "#ffb7d5",

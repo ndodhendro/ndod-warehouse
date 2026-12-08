@@ -1,6 +1,7 @@
 import { Link, useParams } from "react-router-dom"
 import { ChevronRight, MapPin, Pencil } from "lucide-react"
 import { FotoBarang } from "../components/FotoBarang"
+import { LabelHarga } from "../components/Harga"
 import { LabelWarna } from "../components/LabelWarna"
 import { SetupCard } from "../components/SetupCard"
 import { Badge, Card, EmptyState, ErrorBox, LinkButton, Loading, PageHeader } from "../components/ui"
@@ -44,7 +45,8 @@ export function BarangDetail() {
       <div className="mb-4 grid grid-cols-2 gap-2">
         <Card className="px-4 py-3">
           <p className="text-xs text-mist-500">Total stok</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">{formatAngka(data.total_pcs)} pcs</p>
+          <LabelHarga nilai={data.harga} className="mt-1 block" />
+          <p className="text-2xl font-semibold tabular-nums">{formatAngka(data.total_pcs)} pcs</p>
         </Card>
         <Card className="px-4 py-3">
           <p className="text-xs text-mist-500">Tersimpan di</p>

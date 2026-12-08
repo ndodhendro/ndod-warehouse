@@ -2,6 +2,7 @@ import { Link } from "react-router-dom"
 import { useMemo, useState } from "react"
 import { ChevronRight, Handbag, Plus } from "lucide-react"
 import { FotoBarang } from "../components/FotoBarang"
+import { LabelHarga } from "../components/Harga"
 import { LabelWarna } from "../components/LabelWarna"
 import { RingkasanStok } from "../components/RingkasanStok"
 import { SetupCard } from "../components/SetupCard"
@@ -70,6 +71,7 @@ export function BarangList() {
                       <LabelWarna nama={item.warna} className="block text-sm text-mist-500" />
                     </span>
                     <span className="text-right">
+                      <LabelHarga nilai={item.harga} className="block" />
                       <span className="block font-semibold tabular-nums">{formatAngka(item.total_pcs)} pcs</span>
                       <span className="text-xs text-mist-500">{formatAngka(item.jumlah_dus)} dus</span>
                     </span>

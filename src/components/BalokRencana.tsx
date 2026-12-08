@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as AcaraPenunjuk } from "react"
-import { warnaTeks } from "../lib/warna"
+import { labelJenis } from "../lib/format"
+import { warnaJenis, warnaTeks } from "../lib/warna"
+import type { JenisBarang } from "../types"
 
 const LEBAR = 34
 const DALAM = 17
@@ -61,10 +63,10 @@ type Kotak = { minX: number; minY: number; maxX: number; maxY: number }
 type Panel = { x: number; y: number; lebar: number; tinggi: number }
 type WarnaDus = "kayu" | "oranye" | "tua" | "hijau" | "hijauTua"
 
-export type BarisIsi = { jenis: string; model: string; warna: string; jumlah: string }
+export type BarisIsi = { jenis: JenisBarang; model: string; warna: string; jumlah: string }
 
 function teksBaris(baris: BarisIsi) {
-  return `${baris.jenis} . ${baris.model} . ${baris.warna} . ${baris.jumlah}`
+  return `${labelJenis(baris.jenis)} . ${baris.model} . ${baris.warna} . ${baris.jumlah}`
 }
 
 const CAT_DUS = {
@@ -291,7 +293,8 @@ function PanelIsi({ panel, baris, selesai, onSelesai, id }: { panel: Panel; bari
             fontFamily="Manrope, sans-serif"
             dominantBaseline="middle"
           >
-            {`${item.jenis} . ${item.model} . `}
+            <tspan fill={warnaJenis[item.jenis]}>{labelJenis(item.jenis)}</tspan>
+            {` . ${item.model} . `}
             <tspan fill={warnaTeks(item.warna) ?? "#f4efe6"}>{item.warna}</tspan>
             {` . ${item.jumlah}`}
           </text>

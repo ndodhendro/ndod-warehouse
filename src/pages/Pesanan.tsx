@@ -6,13 +6,15 @@ import { BalokRencana, type BarisIsi } from "../components/BalokRencana"
 import { FotoBarang } from "../components/FotoBarang"
 import { LabelWarna } from "../components/LabelWarna"
 import { PengaturJumlah } from "../components/PengaturJumlah"
+import { InputHarga } from "../components/Harga"
 import { PilihBarang } from "../components/PilihBarang"
 import { SetupCard } from "../components/SetupCard"
 import { Badge, Button, Card, ErrorBox, GulirTengah, Loading, PageHeader, useBatalkan, useConfirm, useToast } from "../components/ui"
 import { keluarkanPesanan } from "../lib/api"
 import { useDrafPesanan, useTandaSelesai } from "../lib/drafPesanan"
 import { pesanError } from "../lib/errors"
-import { bandingKode, dusDitumpuk, formatAngka, labelBarang, labelJenis } from "../lib/format"
+import { bandingKode, dusDitumpuk, formatAngka, formatRupiah, labelJenis } from "../lib/format"
+import { kelasTeksJenis } from "../lib/warna"
 import { useBarangList, useDusList, useStokDus, useSusunan } from "../lib/queries"
 import { rencanaAmbil, type LetakDus } from "../lib/rencanaAmbil"
 import { useSesi } from "../lib/sesi"
@@ -153,7 +155,7 @@ export function Pesanan() {
         const data = petaBarang.get(item.barangId)
         if (!data) continue
         const daftar = isi.get(item.dusId) ?? []
-        daftar.push({ jenis: labelJenis(data.jenis), model: data.model, warna: data.warna, jumlah: `${formatAngka(item.jumlah)} pcs` })
+        daftar.push({ jenis: data.jenis, model: data.model, warna: data.warna, jumlah: `${formatAngka(item.jumlah)} pcs` })
         isi.set(item.dusId, daftar)
       }
       if (sorot.size === 0) return []
@@ -173,6 +175,11 @@ export function Pesanan() {
     return data ? [{ ...item, barang: data }] : []
   })
   const totalPcs = baris.reduce((jumlah, item) => jumlah + item.jumlah, 0)
+  const totalHarga = baris.reduce((jumlah, item) => {
+    const data = petaBarang.get(item.barangId)
+    const harga = item.harga ?? data?.harga ?? 0
+    return jumlah + harga * item.jumlah
+  }, 0)
 
   const simpan = useMutation({
     mutationFn: () => keluarkanPesanan(rencana.baris.map((item) => ({ dusId: item.dusId, barangId: item.barangId, jumlah: item.jumlah }))),
@@ -261,25 +268,51 @@ export function Pesanan() {
                 {baris.map((item) => {
                   const data = petaBarang.get(item.barangId)
                   if (!data) return null
+                  const harga = item.harga ?? data.harga
+                  const subtotal = harga * item.jumlah
                   return (
-                    <div key={item.barangId} className="flex items-center gap-1 px-2 py-2 md:gap-3 md:px-4 md:py-3">
-                      <FotoBarang kecil={data.foto_kecil_url} penuh={data.foto_url} nama={data.model} jenis={data.jenis} />
-                      <span className="min-w-0 flex-1">
-                        <Badge tone={data.jenis}>{labelJenis(data.jenis)}</Badge>
-                        <span className="mt-1 block truncate font-semibold">{data.model}</span>
-                        <LabelWarna nama={data.warna} className="block truncate text-sm text-mist-500" />
-                      </span>
-                      <PengaturJumlah kecil nilai={item.jumlah} min={1} max={100000} onUbah={(jumlah) => setBaris((sekarang) => sekarang.map((barisItem) => (barisItem.barangId === item.barangId ? { ...barisItem, jumlah } : barisItem)))} label={data.model} />
-                      <button type="button" className="grid h-8 w-8 shrink-0 place-items-center text-amber-400 md:h-11 md:w-11" aria-label={`Hapus ${data.model}`} onClick={() => void hapusBaris(item.barangId, `${data.model} ${data.warna}`)}>
-                        <Trash2 className="size-4 md:size-[18px]" />
-                      </button>
+                    <div key={item.barangId} className="px-2 py-2 md:px-4 md:py-3">
+                      <div className="flex items-center gap-1 md:gap-3">
+                        <FotoBarang kecil={data.foto_kecil_url} penuh={data.foto_url} nama={data.model} jenis={data.jenis} />
+                        <span className="min-w-0 flex-1">
+                          <Badge tone={data.jenis}>{labelJenis(data.jenis)}</Badge>
+                          <span className="mt-1 block truncate font-semibold">{data.model}</span>
+                          <LabelWarna nama={data.warna} className="block truncate text-sm text-mist-500" />
+                        </span>
+                        <PengaturJumlah kecil nilai={item.jumlah} min={1} max={100000} onUbah={(jumlah) => setBaris((sekarang) => sekarang.map((barisItem) => (barisItem.barangId === item.barangId ? { ...barisItem, jumlah } : barisItem)))} label={data.model} />
+                        <button type="button" className="grid h-8 w-8 shrink-0 place-items-center text-amber-400 md:h-11 md:w-11" aria-label={`Hapus ${data.model}`} onClick={() => void hapusBaris(item.barangId, `${data.model} ${data.warna}`)}>
+                          <Trash2 className="size-4 md:size-[18px]" />
+                        </button>
+                      </div>
+                      <div className="mt-2 grid grid-cols-2 gap-2">
+                        <label className="block min-w-0">
+                          <span className="mb-1 block text-xs text-mist-500">Harga satuan</span>
+                          <InputHarga
+                            kecil
+                            nilai={harga}
+                            label={`Harga satuan ${data.model}`}
+                            className="text-green-400"
+                            onUbah={(berikutnya) => setBaris((sekarang) => sekarang.map((barisItem) => (barisItem.barangId === item.barangId ? { ...barisItem, harga: berikutnya } : barisItem)))}
+                          />
+                        </label>
+                        <div className="flex min-w-0 flex-col justify-end text-right">
+                          <span className="mb-1 block text-xs text-mist-500">Harga × {formatAngka(item.jumlah)}</span>
+                          <span className="flex h-8 items-center justify-end truncate text-sm font-semibold tabular-nums text-green-400 md:h-11 md:text-base">{formatRupiah(subtotal)}</span>
+                        </div>
+                      </div>
                     </div>
                   )
                 })}
               </div>
-              <div className="flex items-center justify-between border-t border-white/5 px-2 py-2 text-sm md:px-4 md:py-3">
-                <span className="text-mist-500">Total</span>
-                <span className="font-semibold">{formatAngka(totalPcs)} pcs</span>
+              <div className="space-y-1 border-t border-white/5 px-2 py-2 text-sm md:px-4 md:py-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-mist-500">Total</span>
+                  <span className="font-semibold">{formatAngka(totalPcs)} pcs</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-mist-500">Total harga</span>
+                  <span className="text-base font-semibold tabular-nums text-green-400">{formatRupiah(totalHarga)}</span>
+                </div>
               </div>
             </Card>
           )}
@@ -307,10 +340,27 @@ export function Pesanan() {
               <Card className={kanvas.length > 0 ? "mt-2 divide-y divide-white/5" : "mt-4 divide-y divide-white/5"}>
                 {diLuar.map((item) => {
                   const data = petaBarang.get(item.barangId)
+                  const sumber = baris.find((barisItem) => barisItem.barangId === item.barangId)
+                  const harga = sumber?.harga ?? data?.harga ?? 0
                   return (
                     <div key={`${item.dusId}-${item.barangId}`} className="px-4 py-3">
                       <span className="block font-semibold">{item.kode}</span>
-                      <span className="text-sm text-mist-500">{[petaDus.get(item.dusId)?.lokasi, data ? labelBarang(data) : "Barang", `${formatAngka(item.jumlah)} pcs`].filter(Boolean).join(" · ")}</span>
+                      <span className="text-sm text-mist-500">
+                        {petaDus.get(item.dusId)?.lokasi ? <>{petaDus.get(item.dusId)?.lokasi} · </> : null}
+                        {data ? (
+                          <>
+                            <span className={kelasTeksJenis[data.jenis]}>{labelJenis(data.jenis)}</span>
+                            {` · ${data.model} · `}
+                            <LabelWarna nama={data.warna} />
+                            {" · "}
+                          </>
+                        ) : (
+                          <>Barang · </>
+                        )}
+                        {formatAngka(item.jumlah)} pcs
+                        {" · "}
+                        <span className="font-semibold text-green-400">{formatRupiah(harga)}</span>
+                      </span>
                     </div>
                   )
                 })}

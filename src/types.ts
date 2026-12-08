@@ -18,6 +18,7 @@ export interface Barang {
   jenis: JenisBarang
   model: string
   warna: string
+  harga: number
   catatan: string | null
   foto_path: string | null
   foto_kecil_url: string | null
@@ -34,6 +35,7 @@ export interface IsiBarang {
   jenis: JenisBarang
   model: string
   warna: string
+  harga: number
   foto_kecil_url: string | null
   foto_url: string | null
 }
@@ -84,6 +86,7 @@ export interface BarangInput {
   jenis: JenisBarang
   model: string
   warna: string
+  harga: number
   catatan: string
 }
 

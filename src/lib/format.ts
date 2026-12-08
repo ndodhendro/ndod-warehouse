@@ -20,8 +20,14 @@ export function kosongJadiNull(value: string) {
   return teks.length ? teks : null
 }
 
+export const HARGA_MAKS = 1_000_000_000
+
 export function formatAngka(nilai: number) {
   return new Intl.NumberFormat("id-ID").format(nilai)
+}
+
+export function formatRupiah(nilai: number) {
+  return `Rp ${formatAngka(nilai)}`
 }
 
 export function formatWaktu(iso: string) {
@@ -58,8 +64,15 @@ export function dusDitumpuk(kode: string) {
   return awal.startsWith("D") || awal.startsWith("BTL")
 }
 
+function peringkatDus(kode: string) {
+  const awal = kode.trim().toUpperCase()
+  if (awal === "S0") return 0
+  if (awal === "R0") return 1
+  return 2
+}
+
 export function bandingDus(a: { kode: string }, b: { kode: string }) {
-  const prioritas = Number(dusSample(b)) - Number(dusSample(a))
+  const prioritas = peringkatDus(a.kode) - peringkatDus(b.kode)
   if (prioritas !== 0) return prioritas
   return bandingKode(a.kode, b.kode)
 }

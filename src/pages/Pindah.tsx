@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { MapPin } from "lucide-react"
 import { FotoBarang } from "../components/FotoBarang"
+import { LabelHarga } from "../components/Harga"
 import { PengaturJumlah } from "../components/PengaturJumlah"
 import { LabelWarna } from "../components/LabelWarna"
 import { SetupCard } from "../components/SetupCard"
@@ -245,9 +246,11 @@ export function Pindah() {
                     <span className="mt-1 block truncate font-semibold">{row.barang.model}</span>
                     <span className="block truncate text-sm text-mist-500">
                       <LabelWarna nama={row.barang.warna} />
-                      {" · "}
-                      {formatAngka(row.jumlah)} pcs
                     </span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <LabelHarga nilai={row.barang.harga} className="block" />
+                    <span className="block text-sm font-semibold tabular-nums">{formatAngka(row.jumlah)} pcs</span>
                   </span>
                   <PengaturJumlah
                     nilai={nilai}

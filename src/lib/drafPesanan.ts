@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 
-export type BarisPesanan = { barangId: string; jumlah: number }
+export type BarisPesanan = { barangId: string; jumlah: number; harga?: number }
 
 const memori = new Map<string, BarisPesanan[]>()
 
@@ -9,7 +9,16 @@ function kunciAkun(akun: string) {
 }
 
 function salin(baris: BarisPesanan[]) {
-  return baris.map((item) => ({ barangId: item.barangId, jumlah: item.jumlah }))
+  return baris.map((item) => ({
+    barangId: item.barangId,
+    jumlah: item.jumlah,
+    ...(item.harga === undefined ? {} : { harga: item.harga }),
+  }))
+}
+
+function hargaBaris(nilai: unknown) {
+  if (typeof nilai !== "number" || !Number.isInteger(nilai) || nilai < 0 || nilai > 1_000_000_000) return undefined
+  return nilai
 }
 
 function barisSah(nilai: unknown): BarisPesanan[] {
@@ -20,7 +29,12 @@ function barisSah(nilai: unknown): BarisPesanan[] {
     const baris = item as Record<string, unknown>
     if (typeof baris.barangId !== "string" || baris.barangId.length === 0) continue
     if (typeof baris.jumlah !== "number" || !Number.isInteger(baris.jumlah) || baris.jumlah < 1) continue
-    hasil.push({ barangId: baris.barangId, jumlah: baris.jumlah })
+    const harga = hargaBaris(baris.harga)
+    hasil.push({
+      barangId: baris.barangId,
+      jumlah: baris.jumlah,
+      ...(harga === undefined ? {} : { harga }),
+    })
   }
   return hasil
 }

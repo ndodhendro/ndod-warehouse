@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useRef, useState, type PointerEvent } from "react"
 import { Minus, Plus } from "lucide-react"
 
 export function PengaturJumlah({
@@ -21,7 +21,8 @@ export function PengaturJumlah({
   const [draf, setDrafState] = useState<string | null>(null)
   const drafRef = useRef<string | null>(null)
   const nilaiRef = useRef(nilai)
-  const kunci = useRef(false)
+  const abaikanKlik = useRef(false)
+  const pelepasKlik = useRef(0)
   nilaiRef.current = nilai
 
   function setDraf(berikutnya: string | null) {
@@ -60,13 +61,32 @@ export function PengaturJumlah({
   }
 
   function geser(delta: number) {
-    if (kunci.current) return
-    kunci.current = true
     terapkan(angkaDasar() + delta)
     setDraf(null)
-    window.setTimeout(() => {
-      kunci.current = false
-    }, 0)
+  }
+
+  function mulaiSentuh() {
+    abaikanKlik.current = true
+    window.clearTimeout(pelepasKlik.current)
+    pelepasKlik.current = window.setTimeout(() => {
+      abaikanKlik.current = false
+    }, 700)
+  }
+
+  function tekan(event: PointerEvent<HTMLButtonElement>, delta: number, boleh: boolean) {
+    event.preventDefault()
+    if (disabled || !boleh) return
+    mulaiSentuh()
+    geser(delta)
+  }
+
+  function klik(delta: number) {
+    if (abaikanKlik.current) {
+      abaikanKlik.current = false
+      window.clearTimeout(pelepasKlik.current)
+      return
+    }
+    geser(delta)
   }
 
   function ubahTeks(mentah: string) {
@@ -103,11 +123,8 @@ export function PengaturJumlah({
         className={kelasTombol}
         aria-label={`Kurangi ${label}`}
         disabled={disabled || nilai <= min}
-        onPointerDown={(event) => {
-          event.preventDefault()
-          if (!disabled && nilai > min) geser(-1)
-        }}
-        onClick={() => geser(-1)}
+        onPointerDown={(event) => tekan(event, -1, nilai > min)}
+        onClick={() => klik(-1)}
       >
         <Minus className={kelasIkon} />
       </button>
@@ -134,11 +151,8 @@ export function PengaturJumlah({
         className={kelasTombol}
         aria-label={`Tambah ${label}`}
         disabled={disabled || nilai >= max}
-        onPointerDown={(event) => {
-          event.preventDefault()
-          if (!disabled && nilai < max) geser(1)
-        }}
-        onClick={() => geser(1)}
+        onPointerDown={(event) => tekan(event, 1, nilai < max)}
+        onClick={() => klik(1)}
       >
         <Plus className={kelasIkon} />
       </button>

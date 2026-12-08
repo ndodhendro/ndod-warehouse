@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react"
 import { useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { IkonJenis } from "../components/FotoBarang"
+import { InputHarga } from "../components/Harga"
 import { PilihanTeks } from "../components/PilihanTeks"
 import { Button, ErrorBox, Field, FormActions, Loading, PageHeader, useConfirm, useToast } from "../components/ui"
 import { hapusBarang, simpanBarang } from "../lib/api"
@@ -11,7 +12,7 @@ import { supabaseConfigured } from "../lib/supabase"
 import { warnaTeks } from "../lib/warna"
 import type { BarangInput } from "../types"
 
-const awal: BarangInput = { kode: "", jenis: "tas", model: "", warna: "", catatan: "" }
+const awal: BarangInput = { kode: "", jenis: "tas", model: "", warna: "", harga: 0, catatan: "" }
 
 export function BarangForm() {
   const { id } = useParams()
@@ -36,6 +37,7 @@ export function BarangForm() {
       jenis: query.data.jenis,
       model: query.data.model,
       warna: query.data.warna,
+      harga: query.data.harga,
       catatan: query.data.catatan ?? "",
     }
     setDasar(tersimpan)
@@ -89,6 +91,7 @@ export function BarangForm() {
     form.jenis !== dasar.jenis ||
     form.model !== dasar.model ||
     form.warna !== dasar.warna ||
+    form.harga !== dasar.harga ||
     form.catatan !== dasar.catatan ||
     berkas !== null ||
     hapusFoto
@@ -160,6 +163,9 @@ export function BarangForm() {
             return warna ? { color: warna } : undefined
           }}
         />
+        <Field label="Harga" hint="Rupiah per pcs">
+          <InputHarga nilai={form.harga} onUbah={(harga) => setForm({ ...form, harga })} />
+        </Field>
         <div>
           <span className="mb-1.5 block text-sm text-mist-300">Foto</span>
           <div className="flex items-center gap-3">
