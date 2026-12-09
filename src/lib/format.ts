@@ -30,6 +30,17 @@ export function formatRupiah(nilai: number) {
   return `Rp ${formatAngka(nilai)}`
 }
 
+export function formatPersen(nilai: number) {
+  return `${new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 }).format(nilai)}%`
+}
+
+export function hitungBiaya(harga: number, jumlah: number, persen: number) {
+  if (!Number.isFinite(harga) || !Number.isFinite(jumlah) || !Number.isFinite(persen)) return 0
+  if (harga <= 0 || jumlah <= 0 || persen <= 0) return 0
+  const basis = Math.round(Number(persen.toFixed(2)) * 100)
+  return Math.round((harga * jumlah * basis) / 10000)
+}
+
 export function formatWaktu(iso: string) {
   return new Intl.DateTimeFormat("id-ID", {
     dateStyle: "medium",

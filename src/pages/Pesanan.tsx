@@ -1,21 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { ClipboardList, Trash2 } from "lucide-react"
+import { ChevronDown, ClipboardList, Percent, Trash2 } from "lucide-react"
 import { BalokRencana, type BarisIsi } from "../components/BalokRencana"
+import { PopupBiayaEcommerce } from "../components/BiayaEcommerce"
 import { FotoBarang } from "../components/FotoBarang"
 import { LabelWarna } from "../components/LabelWarna"
 import { PengaturJumlah } from "../components/PengaturJumlah"
 import { InputHarga } from "../components/Harga"
 import { PilihBarang } from "../components/PilihBarang"
 import { SetupCard } from "../components/SetupCard"
-import { Badge, Button, Card, ErrorBox, GulirTengah, Loading, PageHeader, useBatalkan, useConfirm, useToast } from "../components/ui"
+import { Badge, Button, Card, ErrorBox, GulirTengah, Loading, PageHeader, cn, useBatalkan, useConfirm, useToast } from "../components/ui"
 import { keluarkanPesanan } from "../lib/api"
 import { useDrafPesanan, useTandaSelesai } from "../lib/drafPesanan"
 import { pesanError } from "../lib/errors"
-import { bandingKode, dusDitumpuk, formatAngka, formatRupiah, labelJenis } from "../lib/format"
+import { bandingKode, dusDitumpuk, formatAngka, formatPersen, formatRupiah, hitungBiaya, labelJenis } from "../lib/format"
 import { kelasTeksJenis } from "../lib/warna"
-import { useBarangList, useDusList, useStokDus, useSusunan } from "../lib/queries"
+import { useBarangList, useDusList, useEcommerce, useStokDus, useSusunan } from "../lib/queries"
 import { rencanaAmbil, type LetakDus } from "../lib/rencanaAmbil"
 import { useSesi } from "../lib/sesi"
 import { supabaseConfigured } from "../lib/supabase"
@@ -80,6 +81,8 @@ export function Pesanan() {
   const batalkan = useBatalkan()
   const qc = useQueryClient()
   const sesi = useSesi()
+  const ecommerce = useEcommerce()
+  const [bukaBiaya, setBukaBiaya] = useState(false)
   const [baris, setBaris] = useDrafPesanan(sesi.email ?? "")
   const [selesai, setSelesai] = useTandaSelesai(sesi.email ?? "")
   const pengamatDaftar = useRef<ResizeObserver | null>(null)
@@ -113,6 +116,7 @@ export function Pesanan() {
   }, [baris])
 
   const petaBarang = useMemo(() => new Map((barang.data ?? []).map((item) => [item.id, item])), [barang.data])
+  const petaEcommerce = useMemo(() => new Map((ecommerce.data ?? []).map((item) => [item.id, item])), [ecommerce.data])
   const petaDus = useMemo(() => new Map((dus.data ?? []).map((item) => [item.id, item])), [dus.data])
   const kodeDus = useMemo(() => new Map([...petaDus].map(([id, item]) => [id, item.kode])), [petaDus])
   const letak = useMemo<LetakDus[]>(() => {
@@ -174,12 +178,24 @@ export function Pesanan() {
     const data = petaBarang.get(item.barangId)
     return data ? [{ ...item, barang: data }] : []
   })
-  const totalPcs = baris.reduce((jumlah, item) => jumlah + item.jumlah, 0)
-  const totalHarga = baris.reduce((jumlah, item) => {
-    const data = petaBarang.get(item.barangId)
-    const harga = item.harga ?? data?.harga ?? 0
-    return jumlah + harga * item.jumlah
-  }, 0)
+  const ringkas = useMemo(() => {
+    let totalPcs = 0
+    let totalHarga = 0
+    let totalBiaya = 0
+    let adaBiaya = false
+    for (const item of baris) {
+      const data = petaBarang.get(item.barangId)
+      const harga = item.harga ?? data?.harga ?? 0
+      const toko = item.ecommerceId ? petaEcommerce.get(item.ecommerceId) : undefined
+      totalPcs += item.jumlah
+      totalHarga += harga * item.jumlah
+      if (toko) {
+        adaBiaya = true
+        totalBiaya += hitungBiaya(harga, item.jumlah, toko.persen)
+      }
+    }
+    return { totalPcs, totalHarga, totalBiaya, adaBiaya }
+  }, [baris, petaBarang, petaEcommerce])
 
   const simpan = useMutation({
     mutationFn: () => keluarkanPesanan(rencana.baris.map((item) => ({ dusId: item.dusId, barangId: item.barangId, jumlah: item.jumlah }))),
@@ -223,7 +239,7 @@ export function Pesanan() {
     if (boleh) simpan.mutate()
   }
 
-  const memuat = siap && (barang.isLoading || dus.isLoading || stok.isLoading || susunan.isLoading)
+  const memuat = siap && (barang.isLoading || dus.isLoading || stok.isLoading || susunan.isLoading || (ecommerce.isLoading && !ecommerce.isFetched))
   const galat = barang.error ?? dus.error ?? stok.error ?? susunan.error
 
   useEffect(() => {
@@ -233,6 +249,23 @@ export function Pesanan() {
       return berikut.length === sekarang.length ? sekarang : berikut
     })
   }, [siap, memuat, idKanvas, setSelesai])
+
+  useEffect(() => {
+    const daftar = ecommerce.data
+    if (!daftar) return
+    const ada = new Set(daftar.map((item) => item.id))
+    setBaris((sekarang) => {
+      if (!sekarang.some((item) => item.ecommerceId && !ada.has(item.ecommerceId))) return sekarang
+      return sekarang.map((item) => {
+        if (!item.ecommerceId || ada.has(item.ecommerceId)) return item
+        return {
+          barangId: item.barangId,
+          jumlah: item.jumlah,
+          ...(item.harga === undefined ? {} : { harga: item.harga }),
+        }
+      })
+    })
+  }, [ecommerce.data, setBaris])
 
   function ubahSelesai(id: string) {
     if (!idKanvas.has(id)) return
@@ -245,7 +278,19 @@ export function Pesanan() {
 
   return (
     <div className="min-w-0">
-      <PageHeader icon={ClipboardList} title="Pesanan" subtitle="" />
+      <PageHeader
+        icon={ClipboardList}
+        title="Pesanan"
+        subtitle=""
+        action={
+          siap ? (
+            <Button type="button" className="shrink-0 px-3" aria-haspopup="dialog" onClick={() => setBukaBiaya(true)}>
+              <Percent size={18} />
+              Biaya
+            </Button>
+          ) : undefined
+        }
+      />
       {!siap ? (
         <SetupCard />
       ) : memuat ? (
@@ -270,6 +315,9 @@ export function Pesanan() {
                   if (!data) return null
                   const harga = item.harga ?? data.harga
                   const subtotal = harga * item.jumlah
+                  const ecommerceId = item.ecommerceId && petaEcommerce.has(item.ecommerceId) ? item.ecommerceId : ""
+                  const toko = ecommerceId ? petaEcommerce.get(ecommerceId) : undefined
+                  const biaya = toko ? hitungBiaya(harga, item.jumlah, toko.persen) : 0
                   return (
                     <div key={item.barangId} className="px-2 py-2 md:px-4 md:py-3">
                       <div className="flex items-center gap-1 md:gap-3">
@@ -299,6 +347,41 @@ export function Pesanan() {
                           <span className="mb-1 block text-xs text-mist-500">Harga × {formatAngka(item.jumlah)}</span>
                           <span className="flex h-8 items-center justify-end truncate text-sm font-semibold tabular-nums text-green-400 md:h-11 md:text-base">{formatRupiah(subtotal)}</span>
                         </div>
+                        <label className="block min-w-0">
+                          <span className="mb-1 block text-xs text-mist-500">E-commerce</span>
+                          <div className="relative">
+                            <select
+                              aria-label={`E-commerce ${data.model}`}
+                              value={ecommerceId}
+                              onChange={(event) => {
+                                const berikut = event.target.value
+                                setBaris((sekarang) =>
+                                  sekarang.map((barisItem) =>
+                                    barisItem.barangId === item.barangId ? { ...barisItem, ecommerceId: berikut || undefined } : barisItem,
+                                  ),
+                                )
+                              }}
+                              className={cn(
+                                "h-8 w-full min-w-0 appearance-none truncate rounded-lg border border-white/10 bg-ink-950 pl-2 pr-7 text-sm outline-none ring-amber-400 focus:ring-2 md:h-11 md:rounded-xl md:pl-3 md:pr-8 md:text-base",
+                                ecommerceId ? "text-mist-100" : "text-mist-400",
+                              )}
+                            >
+                              <option value="">Tanpa biaya</option>
+                              {(ecommerce.data ?? []).map((kanal) => (
+                                <option key={kanal.id} value={kanal.id}>
+                                  {kanal.nama} · {formatPersen(kanal.persen)}
+                                </option>
+                              ))}
+                            </select>
+                            <ChevronDown className="pointer-events-none absolute right-2 top-1/2 size-4 -translate-y-1/2 text-mist-500" />
+                          </div>
+                        </label>
+                        <div className="flex min-w-0 flex-col justify-end text-right">
+                          <span className="mb-1 block text-xs text-mist-500">{toko ? `Biaya ${formatPersen(toko.persen)}` : "Biaya"}</span>
+                          <span className={cn("flex h-8 items-center justify-end truncate text-sm font-semibold tabular-nums md:h-11 md:text-base", toko ? "text-amber-300" : "text-mist-500")}>
+                            {toko ? formatRupiah(biaya) : "—"}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   )
@@ -307,12 +390,24 @@ export function Pesanan() {
               <div className="space-y-1 border-t border-white/5 px-2 py-2 text-sm md:px-4 md:py-3">
                 <div className="flex items-center justify-between">
                   <span className="text-mist-500">Total</span>
-                  <span className="font-semibold">{formatAngka(totalPcs)} pcs</span>
+                  <span className="font-semibold">{formatAngka(ringkas.totalPcs)} pcs</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-mist-500">Total harga</span>
-                  <span className="text-base font-semibold tabular-nums text-green-400">{formatRupiah(totalHarga)}</span>
+                  <span className="text-base font-semibold tabular-nums text-green-400">{formatRupiah(ringkas.totalHarga)}</span>
                 </div>
+                {ringkas.adaBiaya && (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <span className="text-mist-500">Biaya e-commerce</span>
+                      <span className="font-semibold tabular-nums text-amber-300">{formatRupiah(ringkas.totalBiaya)}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-mist-500">Setelah biaya</span>
+                      <span className="text-base font-semibold tabular-nums text-green-400">{formatRupiah(ringkas.totalHarga - ringkas.totalBiaya)}</span>
+                    </div>
+                  </>
+                )}
               </div>
             </Card>
           )}
@@ -386,6 +481,7 @@ export function Pesanan() {
           </div>
         </>
       )}
+      {bukaBiaya && <PopupBiayaEcommerce onClose={() => setBukaBiaya(false)} />}
     </div>
   )
 }

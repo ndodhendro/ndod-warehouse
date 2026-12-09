@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom"
 import { useEffect, useRef, useState } from "react"
-import { Box, ClipboardList, Download, Handbag, ScrollText, UserRound } from "lucide-react"
+import { Box, ClipboardList, Download, Handbag, ScrollText, TrendingUp } from "lucide-react"
 import { usePasangAplikasi } from "../lib/pasang"
 import { DialogPembaruan, usePembaruanAplikasi } from "./PembaruanAplikasi"
 import { Sheet, cn } from "./ui"
@@ -9,8 +9,8 @@ const menu = [
   { to: "/dus", label: "Dus", icon: Box, end: false },
   { to: "/barang", label: "Barang", icon: Handbag, end: false },
   { to: "/pesanan", label: "Pesanan", icon: ClipboardList, end: true },
+  { to: "/laba", label: "Laba", icon: TrendingUp, end: true },
   { to: "/riwayat", label: "Riwayat", icon: ScrollText, end: false },
-  { to: "/profil", label: "Profil", icon: UserRound, end: true },
 ]
 
 function tautanClass(active: boolean) {
@@ -33,10 +33,10 @@ export function AppShell() {
   }, [lokasi.pathname])
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-ink-950 text-mist-100 md:block md:h-auto md:min-h-dvh md:overflow-visible">
+    <div className="flex h-dvh flex-col overflow-hidden bg-ink-950 text-mist-100">
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(900px_420px_at_0%_-10%,rgba(227,155,43,0.16),transparent_55%),radial-gradient(700px_380px_at_100%_0%,rgba(46,174,147,0.1),transparent_50%)]" />
-      <div className="relative mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col md:grid md:min-h-dvh md:grid-cols-[232px_minmax(0,1fr)]">
-        <aside className="sticky top-0 hidden h-dvh flex-col border-r border-white/10 px-4 py-6 md:flex">
+      <div className="relative mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col md:grid md:grid-cols-[232px_minmax(0,1fr)]">
+        <aside className="hidden min-h-0 flex-col border-r border-white/10 px-4 py-6 md:flex">
           <Merek />
           <nav className="mt-8 flex flex-1 flex-col gap-1" aria-label="Navigasi utama">
             {menu.map((item) => (
@@ -50,13 +50,14 @@ export function AppShell() {
             <AksiAplikasi onPerbarui={perbarui} onPasang={pasangAplikasi} />
           </footer>
         </aside>
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col md:min-h-dvh">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <OfflineBanner />
           <main
             ref={mainRef}
-            className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain px-4 pb-6 pt-[max(1.25rem,env(safe-area-inset-top))] md:overflow-visible md:px-8 md:pb-8 md:pt-8"
+            className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain px-4 pb-6 pt-[max(1.25rem,env(safe-area-inset-top))] md:px-8 md:pb-8 md:pt-8"
           >
             <Outlet />
+            <KakiHalaman />
           </main>
         </div>
       </div>
@@ -70,6 +71,15 @@ export function AppShell() {
         </Sheet>
       )}
     </div>
+  )
+}
+
+function KakiHalaman() {
+  return (
+    <footer className="mt-10 flex flex-col items-center gap-1 pb-2 text-center text-xs text-mist-500">
+      <p>Made by Ndod</p>
+      <p className="tabular-nums">v{__APP_VERSION__}</p>
+    </footer>
   )
 }
 

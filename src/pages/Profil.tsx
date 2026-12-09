@@ -33,7 +33,7 @@ export function HalamanProfil() {
   }
 
   return (
-    <div className="flex flex-1 flex-col">
+    <div>
       <PageHeader icon={UserRound} title="Profil" subtitle="" />
       <Card className="max-w-lg p-5">
         <div className="flex items-center gap-4">
@@ -50,10 +50,6 @@ export function HalamanProfil() {
           {sibuk ? "Keluar..." : "Keluar"}
         </Button>
       </Card>
-      <div className="mt-auto flex flex-col items-center gap-1 pt-8 text-center text-xs text-mist-500">
-        <p>Made by Ndod</p>
-        <p className="tabular-nums">v{__APP_VERSION__}</p>
-      </div>
     </div>
   )
 }

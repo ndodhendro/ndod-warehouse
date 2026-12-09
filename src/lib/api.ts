@@ -4,6 +4,7 @@ import type {
   BarisEkspor,
   Dus,
   DusInput,
+  Ecommerce,
   FotoUnggah,
   IsiBarang,
   IsiDus,
@@ -369,6 +370,45 @@ export async function listRiwayat() {
   })
 }
 
+export type JejakLaba = {
+  id: string
+  barangId: string | null
+  label: string
+  jenis: JenisBarang | null
+  model: string
+  warna: string
+  jumlah: number
+  harga: number
+}
+
+export async function listJejakLaba() {
+  const { data, error } = await db()
+    .from("riwayat")
+    .select("id, jumlah, keterangan, barang_label, barang:barang_id(id, jenis, model, warna, harga)")
+    .eq("jenis", "keluar")
+    .eq("keterangan", "Pesanan")
+    .order("created_at", { ascending: false })
+    .limit(1000)
+  if (error) throw error
+  return ((data ?? []) as Row[]).map((row) => {
+    const barang = objek<Row>(row.barang)
+    const jenis = barang?.jenis
+    const model = barang ? String(barang.model) : ""
+    const warna = barang ? String(barang.warna) : ""
+    const label = [model, warna].filter(Boolean).join(" ") || teks(row.barang_label) || "Barang"
+    return {
+      id: String(row.id),
+      barangId: barang ? String(barang.id) : null,
+      label,
+      jenis: jenis === "tas" || jenis === "botol" || jenis === "kotak" ? jenis : null,
+      model,
+      warna,
+      jumlah: angka(row.jumlah),
+      harga: angka(barang?.harga),
+    } satisfies JejakLaba
+  })
+}
+
 export async function ambilSebaranEkspor() {
   const { data, error } = await db()
     .from("isi_dus")
@@ -463,6 +503,30 @@ export async function listStokDus() {
       } satisfies StokDusBaris
     })
     .filter((baris): baris is StokDusBaris => baris !== null && baris.jumlah > 0)
+}
+
+function mapEcommerce(row: Row): Ecommerce {
+  return {
+    id: String(row.id),
+    nama: String(row.nama),
+    persen: angka(row.persen),
+    urutan: angka(row.urutan),
+  }
+}
+
+export async function listEcommerce() {
+  const { data, error } = await db().from("ecommerce").select("id, nama, persen, urutan").order("urutan").order("nama")
+  if (error) throw error
+  return ((data ?? []) as Row[]).map(mapEcommerce)
+}
+
+export async function simpanBiayaEcommerce(daftar: { id: string; persen: number }[]) {
+  for (const item of daftar) {
+    const persen = Math.round(item.persen * 100) / 100
+    if (!Number.isFinite(persen) || persen < 0 || persen > 100) throw new Error("Persentase tidak wajar.")
+    const { error } = await db().from("ecommerce").update({ persen }).eq("id", item.id)
+    if (error) throw error
+  }
 }
 
 export async function keluarkanPesanan(item: { dusId: string; barangId: string; jumlah: number }[]) {

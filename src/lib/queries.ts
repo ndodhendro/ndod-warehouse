@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { getBarang, getDus, listBarang, listDus, listIsiDus, listRiwayat, listSebaran, listStokDus, listSusunan } from "./api"
+import { getBarang, getDus, listBarang, listDus, listEcommerce, listIsiDus, listJejakLaba, listRiwayat, listSebaran, listStokDus, listSusunan } from "./api"
 import { supabaseConfigured } from "./supabase"
 
 const siap = supabaseConfigured()
@@ -49,10 +49,18 @@ export function useRiwayat() {
   return useQuery({ queryKey: ["riwayat"], queryFn: listRiwayat, enabled: siap })
 }
 
+export function useLaba() {
+  return useQuery({ queryKey: ["laba"], queryFn: listJejakLaba, enabled: siap })
+}
+
 export function useSusunan() {
   return useQuery({ queryKey: ["susunan"], queryFn: listSusunan, enabled: siap })
 }
 
 export function useStokDus() {
   return useQuery({ queryKey: ["stok-dus"], queryFn: listStokDus, enabled: siap })
+}
+
+export function useEcommerce() {
+  return useQuery({ queryKey: ["ecommerce"], queryFn: listEcommerce, enabled: siap })
 }

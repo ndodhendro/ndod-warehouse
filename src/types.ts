@@ -100,6 +100,13 @@ export interface ItemPindah {
   jumlah: number
 }
 
+export interface Ecommerce {
+  id: string
+  nama: string
+  persen: number
+  urutan: number
+}
+
 export interface BarisEkspor {
   dus_kode: string
   dus_lokasi: string

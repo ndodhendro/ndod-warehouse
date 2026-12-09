@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 
-export type BarisPesanan = { barangId: string; jumlah: number; harga?: number }
+export type BarisPesanan = { barangId: string; jumlah: number; harga?: number; ecommerceId?: string }
 
 const memori = new Map<string, BarisPesanan[]>()
 
@@ -13,12 +13,20 @@ function salin(baris: BarisPesanan[]) {
     barangId: item.barangId,
     jumlah: item.jumlah,
     ...(item.harga === undefined ? {} : { harga: item.harga }),
+    ...(item.ecommerceId === undefined ? {} : { ecommerceId: item.ecommerceId }),
   }))
 }
 
 function hargaBaris(nilai: unknown) {
   if (typeof nilai !== "number" || !Number.isInteger(nilai) || nilai < 0 || nilai > 1_000_000_000) return undefined
   return nilai
+}
+
+function idEcommerce(nilai: unknown) {
+  if (typeof nilai !== "string") return undefined
+  const id = nilai.trim()
+  if (id.length < 1 || id.length > 80) return undefined
+  return id
 }
 
 function barisSah(nilai: unknown): BarisPesanan[] {
@@ -30,10 +38,12 @@ function barisSah(nilai: unknown): BarisPesanan[] {
     if (typeof baris.barangId !== "string" || baris.barangId.length === 0) continue
     if (typeof baris.jumlah !== "number" || !Number.isInteger(baris.jumlah) || baris.jumlah < 1) continue
     const harga = hargaBaris(baris.harga)
+    const ecommerceId = idEcommerce(baris.ecommerceId)
     hasil.push({
       barangId: baris.barangId,
       jumlah: baris.jumlah,
       ...(harga === undefined ? {} : { harga }),
+      ...(ecommerceId === undefined ? {} : { ecommerceId }),
     })
   }
   return hasil
