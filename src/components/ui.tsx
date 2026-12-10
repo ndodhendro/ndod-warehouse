@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, 
 import { Link } from "react-router-dom"
 import { ArrowLeft, LoaderCircle, X, type LucideIcon } from "lucide-react"
 import { pesanError } from "../lib/errors"
+import { useFokusSetelahJariLepas } from "../lib/fokusSentuh"
 
 export function cn(...parts: Array<string | false | null | undefined>) {
   return parts.filter(Boolean).join(" ")
@@ -241,11 +242,14 @@ export function SearchField({
   onChange: (value: string) => void
   placeholder: string
 }) {
+  const input = useRef<HTMLInputElement>(null)
   const adaIsi = value.length > 0
+  useFokusSetelahJariLepas(input)
   return (
     <div className="relative">
       <input
-        className={cn("field", adaIsi && "pr-11")}
+        ref={input}
+        className={cn("field touch-manipulation", adaIsi && "pr-11")}
         value={value}
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}

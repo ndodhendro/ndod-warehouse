@@ -106,8 +106,8 @@ export function DusDetail() {
       {data.catatan && <p className="mb-4 text-sm text-mist-300">{data.catatan}</p>}
 
       <div className="mb-4 flex gap-2">
-        <Button variant="ghost" className="flex-1 !text-amber-300" onClick={() => setTambah(true)}><Plus size={18} /> Barang</Button>
-        <LinkButton to={`/dus/${data.id}/pindah`} variant="ghost" className="flex-1 !text-amber-300">Pindahkan</LinkButton>
+        <Button className="flex-1" onClick={() => setTambah(true)}><Plus size={18} /> Barang</Button>
+        <LinkButton to={`/dus/${data.id}/pindah`} className="flex-1">Pindahkan</LinkButton>
       </div>
 
       {baris.length === 0 ? (

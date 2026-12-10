@@ -10,12 +10,14 @@ export function InputHarga({
   nilai,
   onUbah,
   kecil = false,
+  rapat = false,
   label = "Harga",
   className,
 }: {
   nilai: number
   onUbah: (nilai: number) => void
   kecil?: boolean
+  rapat?: boolean
   label?: string
   className?: string
 }) {
@@ -68,7 +70,7 @@ export function InputHarga({
   const tampilan = draf === null ? formatAngka(nilai) : draf === "" ? "" : formatAngka(Number(draf))
 
   return (
-    <div className={kecil ? "flex h-8 w-full items-center gap-1 rounded-lg border border-white/10 bg-ink-950 px-2 md:h-11 md:rounded-xl md:px-3" : "field flex items-center gap-2"}>
+    <div className={kecil ? cn("flex h-8 w-full min-w-0 items-center gap-1 rounded-lg border border-white/10 bg-ink-950 px-2", !rapat && "md:h-11 md:rounded-xl md:px-3") : "field flex items-center gap-2"}>
       <span className={cn("shrink-0 text-mist-500", className)}>Rp</span>
       <input
         type="text"
@@ -84,7 +86,7 @@ export function InputHarga({
         }}
         onChange={(event) => ubahTeks(event.target.value)}
         onBlur={selesai}
-        className={cn("w-full bg-transparent font-semibold tabular-nums outline-none", kecil && "text-right text-sm md:text-base", className)}
+        className={cn("w-full min-w-0 bg-transparent font-semibold tabular-nums outline-none", kecil && "text-right text-sm", kecil && !rapat && "md:text-base", className)}
       />
     </div>
   )

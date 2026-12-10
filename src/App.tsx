@@ -9,7 +9,7 @@ import { DusForm } from "./pages/DusForm"
 import { DusList } from "./pages/DusList"
 import { HalamanDitolak, HalamanMasuk } from "./pages/Masuk"
 import { HalamanLaba } from "./pages/Laba"
-import { Pesanan } from "./pages/Pesanan"
+import { HalamanTransaksi } from "./pages/Pesanan"
 import { Pindah } from "./pages/Pindah"
 import { Susunan } from "./pages/Susunan"
 import { SusunanLokasi } from "./pages/SusunanLokasi"
@@ -58,7 +58,8 @@ export default function App() {
         <Route path="barang/baru" element={<BarangForm />} />
         <Route path="barang/:id" element={<BarangDetail />} />
         <Route path="barang/:id/edit" element={<BarangForm />} />
-        <Route path="pesanan" element={<Pesanan />} />
+        <Route path="transaksi" element={<HalamanTransaksi />} />
+        <Route path="pesanan" element={<Navigate to="/transaksi" replace />} />
         <Route path="laba" element={<HalamanLaba />} />
         <Route path="riwayat" element={<RiwayatPage />} />
         <Route path="profil" element={<HalamanProfil />} />

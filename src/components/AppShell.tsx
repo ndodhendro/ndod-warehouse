@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom"
 import { useEffect, useRef, useState } from "react"
-import { Box, ClipboardList, Download, Handbag, ScrollText, TrendingUp } from "lucide-react"
+import { Box, Download, Handbag, Receipt, ScrollText, TrendingUp } from "lucide-react"
 import { usePasangAplikasi } from "../lib/pasang"
 import { DialogPembaruan, usePembaruanAplikasi } from "./PembaruanAplikasi"
 import { Sheet, cn } from "./ui"
@@ -8,7 +8,7 @@ import { Sheet, cn } from "./ui"
 const menu = [
   { to: "/dus", label: "Dus", icon: Box, end: false },
   { to: "/barang", label: "Barang", icon: Handbag, end: false },
-  { to: "/pesanan", label: "Pesanan", icon: ClipboardList, end: true },
+  { to: "/transaksi", label: "Transaksi", icon: Receipt, end: true },
   { to: "/laba", label: "Laba", icon: TrendingUp, end: true },
   { to: "/riwayat", label: "Riwayat", icon: ScrollText, end: false },
 ]

@@ -4,6 +4,7 @@ import { LabelHarga } from "./Harga"
 import { LabelWarna } from "./LabelWarna"
 import { Loading, cn } from "./ui"
 import { cocokKata, formatAngka, labelBarang, labelJenis } from "../lib/format"
+import { useFokusSetelahJariLepas } from "../lib/fokusSentuh"
 import type { Barang } from "../types"
 
 export function PilihBarang({
@@ -12,17 +13,23 @@ export function PilihBarang({
   dipilih,
   onPilih,
   maksTampil,
+  lepasFokus,
 }: {
   katalog: Barang[]
   memuat: boolean
   dipilih: string | null
   onPilih: (id: string | null) => void
   maksTampil?: number
+  lepasFokus?: boolean
 }) {
   const daftarId = useId()
   const kotak = useRef<HTMLDivElement>(null)
+  const bidang = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const panel = useRef<HTMLDivElement>(null)
+  const abaikanFokus = useRef(false)
+  const tahanDaftar = useRef(false)
+  const bukaDaftarRef = useRef<() => void>(() => {})
   const [buka, setBuka] = useState(false)
   const [cari, setCari] = useState("")
   const [sorot, setSorot] = useState(0)
@@ -32,6 +39,18 @@ export function PilihBarang({
   }, [katalog, cari])
   const indeks = daftar.length === 0 ? 0 : Math.min(sorot, daftar.length - 1)
   const adaBersih = buka ? cari.length > 0 : Boolean(dipilih)
+  const sedangMenekan = useFokusSetelahJariLepas(input, {
+    saatMulai: () => {
+      abaikanFokus.current = false
+    },
+    saatSudahFokus: () => {
+      if (abaikanFokus.current) return
+      bukaDaftarRef.current()
+    },
+    saatGulir: () => {
+      if (panel.current) tahanDaftar.current = true
+    },
+  })
 
   useEffect(() => {
     if (!buka) return
@@ -43,6 +62,23 @@ export function PilihBarang({
     if (item.top < kotakDaftar.top) batas.scrollTop -= kotakDaftar.top - item.top
     else if (item.bottom > kotakDaftar.bottom) batas.scrollTop += item.bottom - kotakDaftar.bottom
   }, [buka, indeks, daftar.length])
+
+  useEffect(() => {
+    function lepasDiLuar(event: PointerEvent) {
+      const el = input.current
+      if (!el || document.activeElement !== el) return
+      const sasaran = event.target
+      if (!(sasaran instanceof Node) || bidang.current?.contains(sasaran)) return
+      if (panel.current?.contains(sasaran)) tahanDaftar.current = true
+      else if (!kotak.current?.contains(sasaran)) {
+        setBuka(false)
+        setCari("")
+      }
+      el.blur()
+    }
+    document.addEventListener("pointerup", lepasDiLuar, true)
+    return () => document.removeEventListener("pointerup", lepasDiLuar, true)
+  }, [])
 
   useEffect(() => {
     if (!buka) return
@@ -64,22 +100,29 @@ export function PilihBarang({
   function pilih(id: string) {
     onPilih(id)
     tutup()
+    if (!lepasFokus) return
+    abaikanFokus.current = true
+    input.current?.blur()
+    window.setTimeout(() => {
+      abaikanFokus.current = false
+    }, 400)
   }
 
   function bukaDaftar() {
     const index = katalog.findIndex((item) => item.id === dipilih)
     setSorot(index >= 0 ? index : 0)
     setBuka(true)
-    input.current?.focus()
+    input.current?.focus({ preventScroll: true })
   }
+  bukaDaftarRef.current = bukaDaftar
 
   return (
     <div ref={kotak}>
       <span id={`${daftarId}-label`} className="mb-1.5 block text-sm text-mist-300">Barang</span>
-      <div className="relative">
+      <div ref={bidang} className="relative">
         <input
           ref={input}
-          className={cn("field", adaBersih ? "pr-20" : "pr-11")}
+          className={cn("field touch-manipulation", adaBersih ? "pr-20" : "pr-11")}
           role="combobox"
           aria-autocomplete="list"
           aria-expanded={buka}
@@ -91,14 +134,27 @@ export function PilihBarang({
           autoCorrect="off"
           spellCheck={false}
           value={buka ? cari : barang ? labelBarang(barang) : ""}
+          onPointerDown={() => {
+            abaikanFokus.current = false
+          }}
           onFocus={() => {
+            if (sedangMenekan.current) return
+            if (abaikanFokus.current) {
+              input.current?.blur()
+              return
+            }
             if (!buka) bukaDaftar()
           }}
           onClick={() => {
+            if (abaikanFokus.current) return
             if (!buka) bukaDaftar()
           }}
           onBlur={() => {
             window.setTimeout(() => {
+              if (tahanDaftar.current) {
+                tahanDaftar.current = false
+                return
+              }
               if (!kotak.current?.contains(document.activeElement)) tutup()
             }, 150)
           }}

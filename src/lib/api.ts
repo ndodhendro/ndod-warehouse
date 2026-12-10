@@ -6,6 +6,9 @@ import type {
   DusInput,
   Ecommerce,
   FotoUnggah,
+  KoreksiTransaksi,
+  TransaksiPengeluaran,
+  TransaksiPesanan,
   IsiBarang,
   IsiDus,
   ItemPindah,
@@ -381,6 +384,108 @@ export type JejakLaba = {
   harga: number
 }
 
+async function jumlahKolom(tabel: string, kolom: string) {
+  const ukuran = 1000
+  let total = 0
+  for (let dari = 0; ; dari += ukuran) {
+    const { data, error } = await db().from(tabel).select(kolom).order("id", { ascending: true }).range(dari, dari + ukuran - 1)
+    if (error) throw error
+    const baris = (data ?? []) as unknown as Row[]
+    for (const row of baris) total += angka(row[kolom])
+    if (baris.length < ukuran) break
+  }
+  return total
+}
+
+export type BagianAlokasi = {
+  nama: string
+  persen: number
+  jumlah: number
+}
+
+export type AlokasiLaba = {
+  id: string
+  created_at: string
+  nominal: number
+  bagian: BagianAlokasi[]
+}
+
+export type RingkasLaba = {
+  income: number
+  expense: number
+  net: number
+  alokasi: AlokasiLaba[]
+}
+
+export async function ringkasLaba(): Promise<RingkasLaba> {
+  const ukuran = 1000
+  let income = 0
+  let expense = 0
+  const [bersih, beban] = await Promise.all([jumlahKolom("baris_pesanan", "bersih"), jumlahKolom("pengeluaran", "nominal")])
+  income += bersih
+  expense += beban
+  for (let dari = 0; ; dari += ukuran) {
+    const { data, error } = await db()
+      .from("koreksi_transaksi")
+      .select("jenis, nominal")
+      .order("id", { ascending: true })
+      .range(dari, dari + ukuran - 1)
+    if (error) throw error
+    const baris = (data ?? []) as Row[]
+    for (const row of baris) {
+      const nominal = angka(row.nominal)
+      if (row.jenis === "pendapatan") income += nominal
+      else if (row.jenis === "beban") expense += nominal
+    }
+    if (baris.length < ukuran) break
+  }
+  const alokasi = await listAlokasiLaba()
+  return { income, expense, net: income - expense, alokasi }
+}
+
+function mapBagianAlokasi(nilai: unknown): BagianAlokasi[] {
+  if (!Array.isArray(nilai)) return []
+  const hasil: BagianAlokasi[] = []
+  for (const item of nilai) {
+    if (!item || typeof item !== "object") continue
+    const row = item as Row
+    const nama = String(row.nama ?? "")
+    if (!nama) continue
+    hasil.push({ nama, persen: angka(row.persen), jumlah: angka(row.jumlah) })
+  }
+  return hasil
+}
+
+async function listAlokasiLaba() {
+  const ukuran = 1000
+  const hasil: AlokasiLaba[] = []
+  for (let dari = 0; ; dari += ukuran) {
+    const { data, error } = await db()
+      .from("alokasi_laba")
+      .select("id, created_at, nominal, bagian")
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(dari, dari + ukuran - 1)
+    if (error) throw error
+    const baris = (data ?? []) as unknown as Row[]
+    for (const row of baris) {
+      hasil.push({
+        id: String(row.id),
+        created_at: String(row.created_at),
+        nominal: angka(row.nominal),
+        bagian: mapBagianAlokasi(row.bagian),
+      })
+    }
+    if (baris.length < ukuran) break
+  }
+  return hasil
+}
+
+export async function catatAlokasiLaba() {
+  const { error } = await db().rpc("catat_alokasi_laba")
+  if (error) throw error
+}
+
 export async function listJejakLaba() {
   const { data, error } = await db()
     .from("riwayat")
@@ -515,7 +620,7 @@ function mapEcommerce(row: Row): Ecommerce {
 }
 
 export async function listEcommerce() {
-  const { data, error } = await db().from("ecommerce").select("id, nama, persen, urutan").order("urutan").order("nama")
+  const { data, error } = await db().from("ecommerce").select("id, nama, persen, urutan").order("nama")
   if (error) throw error
   return ((data ?? []) as Row[]).map(mapEcommerce)
 }
@@ -529,10 +634,155 @@ export async function simpanBiayaEcommerce(daftar: { id: string; persen: number 
   }
 }
 
-export async function keluarkanPesanan(item: { dusId: string; barangId: string; jumlah: number }[]) {
-  const { error } = await db().rpc("keluarkan_banyak", {
-    p_item: item.map((baris) => ({ dus_id: baris.dusId, barang_id: baris.barangId, jumlah: baris.jumlah })),
-    p_keterangan: "Pesanan",
+function mapBarisPengeluaran(nilai: unknown) {
+  if (!Array.isArray(nilai)) return []
+  const hasil: { id: string; nama: string; nominal: number; urutan: number }[] = []
+  for (const item of nilai) {
+    if (!item || typeof item !== "object") continue
+    const row = item as Row
+    hasil.push({
+      id: String(row.id),
+      nama: String(row.nama ?? ""),
+      nominal: angka(row.nominal),
+      urutan: angka(row.urutan),
+    })
+  }
+  hasil.sort((a, b) => a.urutan - b.urutan)
+  return hasil.map((item) => ({ id: item.id, nama: item.nama, nominal: item.nominal }))
+}
+
+function mapKoreksi(nilai: unknown): KoreksiTransaksi[] {
+  if (!Array.isArray(nilai)) return []
+  const hasil: KoreksiTransaksi[] = []
+  for (const item of nilai) {
+    if (!item || typeof item !== "object") continue
+    const row = item as Row
+    hasil.push({
+      id: String(row.id),
+      nominal: angka(row.nominal),
+      created_at: String(row.created_at),
+    })
+  }
+  hasil.sort((a, b) => a.created_at.localeCompare(b.created_at))
+  return hasil
+}
+
+function mapTransaksiPengeluaran(row: Row): TransaksiPengeluaran {
+  const baris = mapBarisPengeluaran(row.baris)
+  return {
+    id: String(row.id),
+    created_at: String(row.created_at),
+    baris,
+    total: baris.reduce((jumlah, item) => jumlah + item.nominal, 0),
+    koreksi: mapKoreksi(row.koreksi),
+  }
+}
+
+export async function listTransaksiPengeluaran() {
+  const { data, error } = await db()
+    .from("transaksi_pengeluaran")
+    .select("id, created_at, baris:pengeluaran(id, nama, nominal, urutan), koreksi:koreksi_transaksi(id, nominal, created_at)")
+    .order("created_at", { ascending: false })
+    .limit(200)
+  if (error) throw error
+  return ((data ?? []) as Row[]).map(mapTransaksiPengeluaran)
+}
+
+export async function catatPengeluaran(daftar: { nama: string; nominal: number }[]) {
+  if (daftar.length < 1) throw new Error("Tidak ada pengeluaran.")
+  if (daftar.length > 100) throw new Error("Terlalu banyak baris pengeluaran.")
+  const item = daftar.map((baris) => {
+    const judul = normTeks(baris.nama)
+    if (!judul || judul.length > 80) throw new Error("Nama pengeluaran tidak wajar.")
+    if (!Number.isInteger(baris.nominal) || baris.nominal < 1 || baris.nominal > HARGA_MAKS) throw new Error("Nominal tidak wajar.")
+    return { nama: judul, nominal: baris.nominal }
   })
+  const { error } = await db().rpc("catat_pengeluaran", { p_item: item })
+  if (error) throw error
+}
+
+function mapBarisPesanan(nilai: unknown) {
+  if (!Array.isArray(nilai)) return []
+  const hasil: { id: string; nama: string; kanal: string; jumlah: number; nilai: number; biaya: number; bersih: number; urutan: number }[] = []
+  for (const item of nilai) {
+    if (!item || typeof item !== "object") continue
+    const row = item as Row
+    hasil.push({
+      id: String(row.id),
+      nama: String(row.nama ?? ""),
+      kanal: String(row.kanal ?? ""),
+      jumlah: angka(row.jumlah),
+      nilai: angka(row.nilai),
+      biaya: angka(row.biaya),
+      bersih: angka(row.bersih),
+      urutan: angka(row.urutan),
+    })
+  }
+  hasil.sort((a, b) => a.urutan - b.urutan)
+  return hasil
+}
+
+function mapTransaksiPesanan(row: Row): TransaksiPesanan {
+  const sumber = mapBarisPesanan(row.baris)
+  return {
+    id: String(row.id),
+    created_at: String(row.created_at),
+    baris: sumber.map((item) => ({ id: item.id, nama: item.nama, kanal: item.kanal, jumlah: item.jumlah, bersih: item.bersih })),
+    nilai: sumber.reduce((jumlah, item) => jumlah + item.nilai, 0),
+    biaya: sumber.reduce((jumlah, item) => jumlah + item.biaya, 0),
+    bersih: sumber.reduce((jumlah, item) => jumlah + item.bersih, 0),
+    koreksi: mapKoreksi(row.koreksi),
+  }
+}
+
+export async function listTransaksiPesanan() {
+  const { data, error } = await db()
+    .from("transaksi_pesanan")
+    .select("id, created_at, baris:baris_pesanan(id, nama, kanal, jumlah, nilai, biaya, bersih, urutan), koreksi:koreksi_transaksi(id, nominal, created_at)")
+    .order("created_at", { ascending: false })
+    .limit(200)
+  if (error) throw error
+  return ((data ?? []) as Row[]).map(mapTransaksiPesanan)
+}
+
+export async function catatPesanan(
+  stok: { dusId: string; barangId: string; jumlah: number }[],
+  daftar: { nama: string; kanal: string; jumlah: number; harga: number; biaya: number }[],
+) {
+  if (stok.length < 1) throw new Error("Tidak ada stok yang dikurangi.")
+  if (daftar.length < 1) throw new Error("Tidak ada pesanan.")
+  if (daftar.length > 200) throw new Error("Terlalu banyak baris pesanan.")
+  const baris = daftar.map((item) => {
+    const nama = normTeks(item.nama)
+    const kanal = normTeks(item.kanal)
+    if (!nama || nama.length > 160) throw new Error("Nama pesanan tidak wajar.")
+    if (kanal.length > 80) throw new Error("Kanal pesanan tidak wajar.")
+    if (!Number.isInteger(item.jumlah) || item.jumlah < 1 || item.jumlah > 1_000_000) throw new Error("Jumlah tidak wajar.")
+    if (!Number.isInteger(item.harga) || item.harga < 0 || item.harga > HARGA_MAKS) throw new Error("Harga tidak wajar.")
+    if (!Number.isInteger(item.biaya) || item.biaya < 0) throw new Error("Biaya tidak wajar.")
+    return { nama, kanal, jumlah: item.jumlah, harga: item.harga, biaya: item.biaya }
+  })
+  const { error } = await db().rpc("catat_pesanan", {
+    p_stok: stok.map((item) => ({ dus_id: item.dusId, barang_id: item.barangId, jumlah: item.jumlah })),
+    p_baris: baris,
+  })
+  if (error) throw error
+}
+
+const NOMINAL_KOREKSI_MAKS = 1_000_000_000_000_000
+
+function periksaNominalKoreksi(benar: number) {
+  if (!Number.isInteger(benar) || benar < 0 || benar > NOMINAL_KOREKSI_MAKS) throw new Error("Nominal tidak wajar.")
+}
+
+export async function koreksiPendapatan(transaksiId: string, benar: number) {
+  periksaNominalKoreksi(benar)
+  const { error } = await db().rpc("catat_koreksi_pendapatan", { p_transaksi: transaksiId, p_benar: benar })
+  if (error) throw error
+}
+
+export async function koreksiBeban(transaksiId: string, benar: number) {
+  periksaNominalKoreksi(benar)
+  const { error } = await db().rpc("catat_koreksi_beban", { p_transaksi: transaksiId, p_benar: benar })
   if (error) throw error
 }

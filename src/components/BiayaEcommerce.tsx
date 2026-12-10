@@ -148,7 +148,7 @@ export function PopupBiayaEcommerce({ onClose }: { onClose: () => void }) {
             simpan.mutate()
           }}
         >
-          <p className="text-sm text-mist-400">Persentase dari harga × jumlah pada barang yang memilih kanal ini.</p>
+          <p className="text-sm text-mist-400">Persentase dari harga × jumlah pada barang yang memilih e-commerce ini.</p>
           <ul className="space-y-2">
             {daftar.map((item) => (
               <li key={item.id} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-ink-800/80 px-3 py-3">

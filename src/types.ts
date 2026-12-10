@@ -107,6 +107,44 @@ export interface Ecommerce {
   urutan: number
 }
 
+export interface BarisPengeluaran {
+  id: string
+  nama: string
+  nominal: number
+}
+
+export interface KoreksiTransaksi {
+  id: string
+  nominal: number
+  created_at: string
+}
+
+export interface TransaksiPengeluaran {
+  id: string
+  created_at: string
+  baris: BarisPengeluaran[]
+  total: number
+  koreksi: KoreksiTransaksi[]
+}
+
+export interface BarisTransaksiPesanan {
+  id: string
+  nama: string
+  kanal: string
+  jumlah: number
+  bersih: number
+}
+
+export interface TransaksiPesanan {
+  id: string
+  created_at: string
+  baris: BarisTransaksiPesanan[]
+  nilai: number
+  biaya: number
+  bersih: number
+  koreksi: KoreksiTransaksi[]
+}
+
 export interface BarisEkspor {
   dus_kode: string
   dus_lokasi: string

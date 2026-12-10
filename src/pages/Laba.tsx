@@ -1,53 +1,61 @@
-import { useMemo } from "react"
-import { Link } from "react-router-dom"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { TrendingUp } from "lucide-react"
 import { SetupCard } from "../components/SetupCard"
-import { Card, EmptyState, ErrorBox, kelasAreaMuat, Loading, PageHeader } from "../components/ui"
-import type { JejakLaba } from "../lib/api"
-import { formatAngka, formatRupiah, labelJenis } from "../lib/format"
+import { Button, Card, ErrorBox, kelasAreaMuat, Loading, PageHeader, cn, useConfirm, useToast } from "../components/ui"
+import { catatAlokasiLaba } from "../lib/api"
+import { pesanError } from "../lib/errors"
+import { formatPersen, formatRupiah, formatWaktu } from "../lib/format"
 import { useLaba } from "../lib/queries"
 import { supabaseConfigured } from "../lib/supabase"
-import { kelasTeksJenis } from "../lib/warna"
 
-type BarisLaba = {
-  kunci: string
-  barangId: string | null
-  label: string
-  jenis: JejakLaba["jenis"]
-  jumlah: number
-  nilai: number
+const pemegang = [
+  { nama: "Rosmawati", persen: 50, basis: 5000 },
+  { nama: "Hendro", persen: 37.5, basis: 3750 },
+  { nama: "Ng So Ngo", persen: 12.5, basis: 1250 },
+] as const
+
+function bagiNet(net: number) {
+  const bagian = pemegang.map((orang) => Math.trunc((net * orang.basis) / 10000))
+  const sisa = net - bagian.reduce((jumlah, nilai) => jumlah + nilai, 0)
+  bagian[0] += sisa
+  return pemegang.map((orang, indeks) => ({ nama: orang.nama, persen: orang.persen, jumlah: bagian[indeks] ?? 0 }))
 }
 
-function kelompokkan(jejak: JejakLaba[]) {
-  const peta = new Map<string, BarisLaba>()
-  for (const item of jejak) {
-    const kunci = item.barangId ?? item.label
-    const ada = peta.get(kunci)
-    const nilai = item.jumlah * item.harga
-    if (ada) {
-      ada.jumlah += item.jumlah
-      ada.nilai += nilai
-      continue
-    }
-    peta.set(kunci, {
-      kunci,
-      barangId: item.barangId,
-      label: item.label,
-      jenis: item.jenis,
-      jumlah: item.jumlah,
-      nilai,
-    })
-  }
-  return [...peta.values()].sort((a, b) => b.nilai - a.nilai || a.label.localeCompare(b.label, "id"))
+function kelasNet(nilai: number) {
+  return nilai > 0 ? "text-green-400" : "text-red-400"
 }
 
 export function HalamanLaba() {
   const siap = supabaseConfigured()
   const query = useLaba()
-  const jejak = query.data ?? []
-  const baris = useMemo(() => kelompokkan(jejak), [jejak])
-  const total = baris.reduce((jumlah, item) => jumlah + item.nilai, 0)
-  const pcs = baris.reduce((jumlah, item) => jumlah + item.jumlah, 0)
+  const toast = useToast()
+  const confirm = useConfirm()
+  const qc = useQueryClient()
+  const income = query.data?.income ?? 0
+  const expense = query.data?.expense ?? 0
+  const net = query.data?.net ?? 0
+  const riwayat = query.data?.alokasi ?? []
+  const sudah = riwayat.reduce((jumlah, item) => jumlah + item.nominal, 0)
+  const sisa = net - sudah
+  const alokasi = bagiNet(sisa)
+  const simpan = useMutation({
+    mutationFn: catatAlokasiLaba,
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["laba"] })
+      toast("Alokasi dicatat.")
+    },
+    onError: (error) => toast(pesanError(error), "err"),
+  })
+
+  async function catat() {
+    const isi = alokasi.map((orang) => `${orang.nama}, ${formatRupiah(orang.jumlah)}`).join("\n")
+    const boleh = await confirm({
+      title: "Catat alokasi?",
+      body: `${isi}\n\nTotal ${formatRupiah(sisa)}\n\nIni memakai 100% sisa dana.`,
+      confirmLabel: "Alokasi",
+    })
+    if (boleh) simpan.mutate()
+  }
 
   return (
     <div className={siap && query.isLoading ? `relative ${kelasAreaMuat}` : undefined}>
@@ -60,31 +68,71 @@ export function HalamanLaba() {
         </div>
       ) : query.error ? (
         <ErrorBox error={query.error} />
-      ) : jejak.length === 0 ? (
-        <EmptyState title="Belum ada laba" body="Nilai pesanan yang sudah keluar akan tampil di sini." />
       ) : (
         <>
-          <Card className="mb-4 p-5">
-            <p className="text-sm text-mist-400">Total pesanan</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums text-green-400">{formatRupiah(total)}</p>
-            <p className="mt-1 text-sm text-mist-500">{formatAngka(pcs)} pcs</p>
-          </Card>
-          <div className="space-y-2">
-            {baris.map((item) => (
-              <Card key={item.kunci} className="px-4 py-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    {item.jenis && <p className={`text-xs uppercase tracking-[0.14em] ${kelasTeksJenis[item.jenis]}`}>{labelJenis(item.jenis)}</p>}
-                    <p className="mt-1 truncate font-semibold">
-                      {item.barangId ? <Link to={`/barang/${item.barangId}`}>{item.label}</Link> : item.label}
-                    </p>
-                    <p className="mt-1 text-sm text-mist-500">{formatAngka(item.jumlah)} pcs</p>
-                  </div>
-                  <p className="font-semibold tabular-nums text-green-400">{formatRupiah(item.nilai)}</p>
-                </div>
-              </Card>
+          <Card className="divide-y divide-white/5">
+            {pemegang.map((orang) => (
+              <div key={orang.nama} className="flex items-center justify-between gap-3 px-4 py-3">
+                <span className="min-w-0 truncate font-semibold">{orang.nama}</span>
+                <span className="shrink-0 tabular-nums text-mist-300">{formatPersen(orang.persen)}</span>
+              </div>
             ))}
-          </div>
+          </Card>
+          <Card className="mt-4 space-y-4 p-5">
+            <div>
+              <p className="text-sm text-mist-400">Total income</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-green-400">{formatRupiah(income)}</p>
+            </div>
+            <div>
+              <p className="text-sm text-mist-400">Total expense</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-red-400">{formatRupiah(expense)}</p>
+            </div>
+            <div>
+              <p className="text-sm text-mist-400">Total net income</p>
+              <p className={cn("mt-1 text-2xl font-semibold tabular-nums", kelasNet(net))}>{formatRupiah(net)}</p>
+            </div>
+          </Card>
+          <Card className="mt-4 px-4 py-3">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-sm text-mist-400">Sisa dana</span>
+              <span className={cn("font-semibold tabular-nums", kelasNet(sisa))}>{formatRupiah(sisa)}</span>
+            </div>
+            <div className="mt-2 divide-y divide-white/5">
+              {alokasi.map((orang) => (
+                <div key={orang.nama} className="flex items-center justify-between gap-3 py-3">
+                  <span className="min-w-0">
+                    <span className="block truncate font-semibold">{orang.nama}</span>
+                    <span className="block text-sm text-mist-500">{formatPersen(orang.persen)}</span>
+                  </span>
+                  <span className={cn("shrink-0 font-semibold tabular-nums", kelasNet(orang.jumlah))}>{formatRupiah(orang.jumlah)}</span>
+                </div>
+              ))}
+            </div>
+            <Button type="button" className="mt-2 w-full" disabled={sisa === 0 || simpan.isPending} onClick={() => void catat()}>
+              {simpan.isPending ? "Menyimpan..." : "Catat alokasi"}
+            </Button>
+          </Card>
+          {riwayat.length > 0 && (
+            <div className="mt-4 space-y-2">
+              {riwayat.map((item) => (
+                <Card key={item.id} className="px-4 py-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-mist-400">Alokasi</p>
+                    <p className="text-xs text-mist-500">{formatWaktu(item.created_at)}</p>
+                  </div>
+                  <p className={cn("mt-2 text-base font-semibold tabular-nums", kelasNet(item.nominal))}>{formatRupiah(item.nominal)}</p>
+                  <ul className="mt-2 divide-y divide-white/5">
+                    {item.bagian.map((orang) => (
+                      <li key={orang.nama} className="flex items-center justify-between gap-3 py-2 text-sm">
+                        <span className="min-w-0 truncate">{orang.nama}</span>
+                        <span className={cn("shrink-0 font-semibold tabular-nums", kelasNet(orang.jumlah))}>{formatRupiah(orang.jumlah)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              ))}
+            </div>
+          )}
         </>
       )}
     </div>

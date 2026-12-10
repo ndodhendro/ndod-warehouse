@@ -1,6 +1,58 @@
 import { useEffect, useRef, useState } from "react"
 
-export type BarisPesanan = { barangId: string; jumlah: number; harga?: number; ecommerceId?: string }
+export type BarisPesanan = { barangId: string; jumlah: number; harga?: number; ecommerceId?: string; tanpaBiaya?: boolean }
+
+const JUMLAH_MAKS = 100_000
+
+export function kunciKanal(item: { ecommerceId?: string; tanpaBiaya?: boolean }) {
+  if (item.ecommerceId) return `toko:${item.ecommerceId}`
+  if (item.tanpaBiaya) return "tanpa"
+  return "kosong"
+}
+
+export function barisSama(
+  a: { barangId: string; ecommerceId?: string; tanpaBiaya?: boolean },
+  b: { barangId: string; ecommerceId?: string; tanpaBiaya?: boolean },
+) {
+  return a.barangId === b.barangId && kunciKanal(a) === kunciKanal(b)
+}
+
+function salinKanal(item: BarisPesanan, kanal: { ecommerceId?: string; tanpaBiaya?: boolean }): BarisPesanan {
+  return {
+    barangId: item.barangId,
+    jumlah: item.jumlah,
+    ...(item.harga === undefined ? {} : { harga: item.harga }),
+    ...(kanal.ecommerceId ? { ecommerceId: kanal.ecommerceId } : {}),
+    ...(kanal.tanpaBiaya && !kanal.ecommerceId ? { tanpaBiaya: true } : {}),
+  }
+}
+
+export function tambahBaris(baris: BarisPesanan[], barangId: string, kanal: { ecommerceId?: string; tanpaBiaya?: boolean }) {
+  const ada = baris.find((item) => barisSama(item, { barangId, ...kanal }))
+  if (!ada) return [...baris, salinKanal({ barangId, jumlah: 1 }, kanal)]
+  return baris.map((item) => (barisSama(item, ada) ? { ...item, jumlah: Math.min(JUMLAH_MAKS, item.jumlah + 1) } : item))
+}
+
+export function pindahBaris(
+  baris: BarisPesanan[],
+  sumber: { barangId: string; ecommerceId?: string; tanpaBiaya?: boolean },
+  kanal: { ecommerceId?: string; tanpaBiaya?: boolean },
+) {
+  const asal = baris.find((item) => barisSama(item, sumber))
+  if (!asal || kunciKanal(asal) === kunciKanal(kanal)) return baris
+  const tujuan = baris.find((item) => barisSama(item, { barangId: asal.barangId, ...kanal }))
+  const hasil: BarisPesanan[] = []
+  for (const item of baris) {
+    if (barisSama(item, asal)) continue
+    if (tujuan && barisSama(item, tujuan)) {
+      hasil.push({ ...item, jumlah: Math.min(JUMLAH_MAKS, item.jumlah + asal.jumlah) })
+      continue
+    }
+    hasil.push(item)
+  }
+  if (!tujuan) hasil.push(salinKanal(asal, kanal))
+  return hasil
+}
 
 const memori = new Map<string, BarisPesanan[]>()
 
@@ -14,6 +66,7 @@ function salin(baris: BarisPesanan[]) {
     jumlah: item.jumlah,
     ...(item.harga === undefined ? {} : { harga: item.harga }),
     ...(item.ecommerceId === undefined ? {} : { ecommerceId: item.ecommerceId }),
+    ...(item.tanpaBiaya && !item.ecommerceId ? { tanpaBiaya: true } : {}),
   }))
 }
 
@@ -39,11 +92,13 @@ function barisSah(nilai: unknown): BarisPesanan[] {
     if (typeof baris.jumlah !== "number" || !Number.isInteger(baris.jumlah) || baris.jumlah < 1) continue
     const harga = hargaBaris(baris.harga)
     const ecommerceId = idEcommerce(baris.ecommerceId)
+    const tanpaBiaya = !ecommerceId && baris.tanpaBiaya === true
     hasil.push({
       barangId: baris.barangId,
       jumlah: baris.jumlah,
       ...(harga === undefined ? {} : { harga }),
       ...(ecommerceId === undefined ? {} : { ecommerceId }),
+      ...(tanpaBiaya ? { tanpaBiaya: true } : {}),
     })
   }
   return hasil

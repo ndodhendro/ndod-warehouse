@@ -330,7 +330,65 @@ function keKoordinat(svg: SVGSVGElement, x: number, y: number) {
   return { x: lokal.x, y: lokal.y }
 }
 
-type Gestur = { id: number; x: number; y: number; sudut: number; putar: boolean; batal: boolean }
+type Gestur = {
+  id: number
+  x: number
+  y: number
+  sudut: number
+  putar: boolean
+  batal: boolean
+  sentuh: boolean
+  tegak: boolean
+  terakhirY: number
+  kecepatan: number
+  waktu: number
+  induk: HTMLElement | null
+}
+
+let hentikanLontar: (() => void) | null = null
+
+function indukGulir(asal: Element) {
+  let node = asal.parentElement
+  let terbaik: HTMLElement | null = null
+  let jangkauan = 1
+  while (node) {
+    const gaya = getComputedStyle(node)
+    const ruang = node.scrollHeight - node.clientHeight
+    if (/(auto|scroll)/.test(gaya.overflowY) && ruang > jangkauan) {
+      terbaik = node
+      jangkauan = ruang
+    }
+    node = node.parentElement
+  }
+  return terbaik
+}
+
+function lontarkan(node: HTMLElement, kecepatan: number) {
+  hentikanLontar?.()
+  let v = kecepatan
+  let waktu = performance.now()
+  let hidup = true
+  const batal = () => {
+    hidup = false
+  }
+  const langkah = (sekarang: number) => {
+    if (!hidup) return
+    const dt = Math.min(32, sekarang - waktu)
+    waktu = sekarang
+    const sebelum = node.scrollTop
+    node.scrollTop = sebelum + v * dt
+    if (node.scrollTop === sebelum || Math.abs(v) < 0.04) {
+      hidup = false
+      if (hentikanLontar === batal) hentikanLontar = null
+      return
+    }
+    v *= Math.exp(-dt / 240)
+    requestAnimationFrame(langkah)
+  }
+  hentikanLontar = batal
+  requestAnimationFrame(langkah)
+  return batal
+}
 
 export function BalokRencana({ grid, kode, tampak, sorot, isi, selesai, onSelesai }: { grid: string[][][]; kode: Map<string, string>; tampak: string; sorot: Set<string>; isi: Map<string, BarisIsi[]>; selesai: Set<string>; onSelesai: (id: string) => void }) {
   const [sudut, setSudut] = useState(SUDUT_AWAL)
@@ -338,6 +396,7 @@ export function BalokRencana({ grid, kode, tampak, sorot, isi, selesai, onSelesa
   const [pilih, setPilih] = useState<string | null>(null)
   const gestur = useRef<Gestur | null>(null)
   const gambar = useRef<SVGSVGElement>(null)
+  const lontarSendiri = useRef<(() => void) | null>(null)
   const dipilih = pilih && sorot.has(pilih) ? pilih : null
 
   useEffect(() => {
@@ -350,6 +409,8 @@ export function BalokRencana({ grid, kode, tampak, sorot, isi, selesai, onSelesa
     document.addEventListener("pointerdown", tutup)
     return () => document.removeEventListener("pointerdown", tutup)
   }, [dipilih])
+
+  useEffect(() => () => lontarSendiri.current?.(), [])
 
   const daftar: Petak[] = []
   grid.forEach((baris, indeksBaris) => {
@@ -414,9 +475,36 @@ export function BalokRencana({ grid, kode, tampak, sorot, isi, selesai, onSelesa
     })
   })
 
+  function gulirSentuh(event: AcaraPenunjuk<SVGSVGElement>, g: Gestur) {
+    const sekarang = event.timeStamp
+    const dt = sekarang - g.waktu
+    const langkah = g.terakhirY - event.clientY
+    if (dt > 0 && dt < 50) g.kecepatan = Math.max(-2.5, Math.min(2.5, langkah / dt))
+    else if (dt >= 50) g.kecepatan = 0
+    g.terakhirY = event.clientY
+    g.waktu = sekarang
+    if (g.induk) g.induk.scrollTop += langkah
+  }
+
   function tekan(event: AcaraPenunjuk<SVGSVGElement>) {
     if (event.button !== 0 || gestur.current) return
-    gestur.current = { id: event.pointerId, x: event.clientX, y: event.clientY, sudut, putar: false, batal: false }
+    hentikanLontar?.()
+    const sentuh = event.pointerType !== "mouse"
+    gestur.current = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      sudut,
+      putar: false,
+      batal: false,
+      sentuh,
+      tegak: false,
+      terakhirY: event.clientY,
+      kecepatan: 0,
+      waktu: event.timeStamp,
+      induk: null,
+    }
+    if (sentuh) return
     try {
       event.currentTarget.setPointerCapture(event.pointerId)
     } catch {
@@ -427,10 +515,35 @@ export function BalokRencana({ grid, kode, tampak, sorot, isi, selesai, onSelesa
   function gerak(event: AcaraPenunjuk<SVGSVGElement>) {
     const g = gestur.current
     if (!g || event.pointerId !== g.id) return
+    if (g.tegak) {
+      gulirSentuh(event, g)
+      return
+    }
     const dx = event.clientX - g.x
     const dy = event.clientY - g.y
     if (!g.putar && Math.hypot(dx, dy) > 10) g.batal = true
-    if (!g.putar && Math.abs(dx) >= 8 && Math.abs(dx) > Math.abs(dy)) g.putar = true
+    if (!g.putar && g.sentuh && Math.abs(dy) >= 8 && Math.abs(dy) >= Math.abs(dx)) {
+      g.tegak = true
+      g.batal = true
+      g.induk = indukGulir(event.currentTarget)
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId)
+      } catch {
+        // Penunjuk sintetis tidak bisa ditangkap.
+      }
+      gulirSentuh(event, g)
+      return
+    }
+    if (!g.putar && Math.abs(dx) >= 8 && Math.abs(dx) > Math.abs(dy)) {
+      g.putar = true
+      if (g.sentuh) {
+        try {
+          event.currentTarget.setPointerCapture(event.pointerId)
+        } catch {
+          // Penunjuk sintetis tidak bisa ditangkap.
+        }
+      }
+    }
     if (!g.putar) return
     event.preventDefault()
     setSudut(g.sudut - (dx * Math.PI) / 180)
@@ -454,6 +567,13 @@ export function BalokRencana({ grid, kode, tampak, sorot, isi, selesai, onSelesa
     const g = gestur.current
     if (!g || event.pointerId !== g.id) return
     gestur.current = null
+    if (g.tegak) {
+      const langkah = g.terakhirY - event.clientY
+      if (g.induk && langkah !== 0) g.induk.scrollTop += langkah
+      const diam = event.timeStamp - g.waktu > 50
+      if (g.induk && !diam && Math.abs(g.kecepatan) > 0.35) lontarSendiri.current = lontarkan(g.induk, g.kecepatan)
+      return
+    }
     if (g.putar) return
     if (dipilih) {
       setPilih(null)
@@ -486,7 +606,7 @@ export function BalokRencana({ grid, kode, tampak, sorot, isi, selesai, onSelesa
       viewBox={`${titikPoros.x - bingkai.setengahX} ${titikPoros.y + bingkai.yPoros - bingkai.setengahY} ${lebar} ${tinggiGambar}`}
       role="group"
       tabIndex={0}
-      aria-label={dipilih ? `Dus ${kode.get(dipilih) ?? ""} dipilih. ${dusSelesai ? "Sudah ditandai selesai." : "Belum selesai."} ${barisIsi.map(teksBaris).join(", ")}. ${dusSelesai ? "Ketuk Cabut tanda untuk mengembalikan." : "Ketuk Selesai setelah seluruh barang dikeluarkan."} Ketuk di mana saja untuk menutup. Geser mendatar untuk memutar.` : fokus ? "Susunan dus, fokus pada dus yang dibuka. Hijau berarti seluruh barang sudah dikeluarkan. Ketuk dus oranye atau hijau untuk melihat barang. Ketuk area kosong untuk melihat semua. Geser mendatar untuk memutar." : "Susunan dus. Oranye adalah dus yang dibuka. Hijau berarti seluruh barang sudah dikeluarkan. Ketuk dus oranye atau hijau untuk melihat barang. Geser mendatar untuk memutar. Ketuk area kosong untuk fokus."}
+      aria-label={dipilih ? `Dus ${kode.get(dipilih) ?? ""} dipilih. ${dusSelesai ? "Sudah ditandai selesai." : "Belum selesai."} ${barisIsi.map(teksBaris).join(", ")}. ${dusSelesai ? "Ketuk Cabut tanda untuk mengembalikan." : "Ketuk Selesai setelah seluruh barang dikeluarkan."} Ketuk di mana saja untuk menutup. Geser mendatar untuk memutar. Geser tegak untuk menggulir halaman.` : fokus ? "Susunan dus, fokus pada dus yang dibuka. Hijau berarti seluruh barang sudah dikeluarkan. Ketuk dus oranye atau hijau untuk melihat barang. Ketuk area kosong untuk melihat semua. Geser mendatar untuk memutar. Geser tegak untuk menggulir halaman." : "Susunan dus. Oranye adalah dus yang dibuka. Hijau berarti seluruh barang sudah dikeluarkan. Ketuk dus oranye atau hijau untuk melihat barang. Geser mendatar untuk memutar. Geser tegak untuk menggulir halaman. Ketuk area kosong untuk fokus."}
       className="block shrink-0 touch-none select-none outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-400"
       onContextMenu={(event) => event.preventDefault()}
       onPointerDown={tekan}
