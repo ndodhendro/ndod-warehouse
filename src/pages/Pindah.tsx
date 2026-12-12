@@ -224,7 +224,7 @@ export function Pindah() {
                 })
               }
               return (
-                <div key={row.id} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-ink-800/80 px-3 py-3">
+                <div key={row.id} className="flex items-center gap-2 rounded-2xl border border-white/10 bg-ink-800/80 px-3 py-3">
                   {!fokus && (
                     <input
                       type="checkbox"
@@ -241,25 +241,30 @@ export function Pindah() {
                     />
                   )}
                   <FotoBarang kecil={row.barang.foto_kecil_url} penuh={row.barang.foto_url} nama={row.barang.model} jenis={row.barang.jenis} />
-                  <span className="min-w-0 flex-1">
+                  <span className="min-w-[5.5rem] flex-1 overflow-hidden">
                     <Badge tone={row.barang.jenis}>{labelJenis(row.barang.jenis)}</Badge>
                     <span className="mt-1 block truncate font-semibold">{row.barang.model}</span>
                     <span className="block truncate text-sm text-mist-500">
                       <LabelWarna nama={row.barang.warna} />
                     </span>
                   </span>
-                  <span className="shrink-0 text-right">
-                    <LabelHarga nilai={row.barang.harga} className="block" />
-                    <span className="block text-sm font-semibold tabular-nums">{formatAngka(row.jumlah)} pcs</span>
-                  </span>
-                  <PengaturJumlah
-                    nilai={nilai}
-                    min={1}
-                    max={row.jumlah}
-                    label={row.barang.model}
-                    disabled={!state.pilih}
-                    onUbah={ubahJumlah}
-                  />
+                  <div className="flex w-[6.75rem] min-w-[6rem] max-w-[42%] shrink flex-col">
+                    <LabelHarga nilai={row.barang.harga} className="truncate text-center leading-4" />
+                    <span className="truncate text-center text-sm font-semibold tabular-nums leading-4">{formatAngka(row.jumlah)} pcs</span>
+                    <div className="mt-0.5">
+                      <PengaturJumlah
+                        kecil
+                        rapat
+                        className="w-full"
+                        nilai={nilai}
+                        min={1}
+                        max={row.jumlah}
+                        label={row.barang.model}
+                        disabled={!state.pilih}
+                        onUbah={ubahJumlah}
+                      />
+                    </div>
+                  </div>
                 </div>
               )
             })}

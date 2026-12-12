@@ -50,7 +50,7 @@ export function HalamanLaba() {
   async function catat() {
     const isi = alokasi.map((orang) => `${orang.nama}, ${formatRupiah(orang.jumlah)}`).join("\n")
     const boleh = await confirm({
-      title: "Catat alokasi?",
+      title: "Alokasi?",
       body: `${isi}\n\nTotal ${formatRupiah(sisa)}\n\nIni memakai 100% sisa dana.`,
       confirmLabel: "Alokasi",
     })
@@ -70,34 +70,22 @@ export function HalamanLaba() {
         <ErrorBox error={query.error} />
       ) : (
         <>
-          <Card className="divide-y divide-white/5">
-            {pemegang.map((orang) => (
-              <div key={orang.nama} className="flex items-center justify-between gap-3 px-4 py-3">
-                <span className="min-w-0 truncate font-semibold">{orang.nama}</span>
-                <span className="shrink-0 tabular-nums text-mist-300">{formatPersen(orang.persen)}</span>
-              </div>
-            ))}
-          </Card>
-          <Card className="mt-4 space-y-4 p-5">
+          <Card className="space-y-4 p-5">
             <div>
               <p className="text-sm text-mist-400">Total income</p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums text-green-400">{formatRupiah(income)}</p>
+              <p className="mt-1 text-base font-semibold tabular-nums text-green-400">{formatRupiah(income)}</p>
             </div>
             <div>
               <p className="text-sm text-mist-400">Total expense</p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums text-red-400">{formatRupiah(expense)}</p>
+              <p className="mt-1 text-base font-semibold tabular-nums text-red-400">{formatRupiah(expense)}</p>
             </div>
             <div>
               <p className="text-sm text-mist-400">Total net income</p>
-              <p className={cn("mt-1 text-2xl font-semibold tabular-nums", kelasNet(net))}>{formatRupiah(net)}</p>
+              <p className={cn("mt-1 text-base font-semibold tabular-nums", kelasNet(net))}>{formatRupiah(net)}</p>
             </div>
           </Card>
           <Card className="mt-4 px-4 py-3">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-sm text-mist-400">Sisa dana</span>
-              <span className={cn("font-semibold tabular-nums", kelasNet(sisa))}>{formatRupiah(sisa)}</span>
-            </div>
-            <div className="mt-2 divide-y divide-white/5">
+            <div className="divide-y divide-white/5">
               {alokasi.map((orang) => (
                 <div key={orang.nama} className="flex items-center justify-between gap-3 py-3">
                   <span className="min-w-0">
@@ -109,7 +97,7 @@ export function HalamanLaba() {
               ))}
             </div>
             <Button type="button" className="mt-2 w-full" disabled={sisa === 0 || simpan.isPending} onClick={() => void catat()}>
-              {simpan.isPending ? "Menyimpan..." : "Catat alokasi"}
+              {simpan.isPending ? "Menyimpan..." : "Alokasi"}
             </Button>
           </Card>
           {riwayat.length > 0 && (

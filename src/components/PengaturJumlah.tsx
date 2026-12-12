@@ -11,6 +11,7 @@ export function PengaturJumlah({
   disabled = false,
   kecil = false,
   rapat = false,
+  className,
 }: {
   nilai: number
   min: number
@@ -20,6 +21,7 @@ export function PengaturJumlah({
   disabled?: boolean
   kecil?: boolean
   rapat?: boolean
+  className?: string
 }) {
   const [draf, setDrafState] = useState<string | null>(null)
   const drafRef = useRef<string | null>(null)
@@ -120,7 +122,7 @@ export function PengaturJumlah({
     : "h-11 w-20 shrink-0 rounded-xl border border-white/10 bg-ink-950 px-1 text-center font-semibold tabular-nums outline-none ring-amber-400 focus:ring-2 disabled:opacity-40"
 
   return (
-    <div className={kecil ? cn("flex items-center gap-0.5", rapat ? "min-w-0" : "md:gap-1") : "flex items-center gap-1"}>
+    <div className={cn(kecil ? cn("flex items-center gap-0.5", rapat ? "min-w-0" : "md:gap-1") : "flex items-center gap-1", className)}>
       <button
         type="button"
         className={kelasTombol}
